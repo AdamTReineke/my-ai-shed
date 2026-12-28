@@ -239,7 +239,9 @@ scene.add(clearZone);
 
 // ---------- trusses: [y, z] outlines extruded along x
 const trusses = new THREE.Group();
-const trussMats = { wood: mat('#cfa66a', { transparent: true }), ply: mat('#8d6b3d', { transparent: true }) };
+// Interior trusses are painted as a rainbow, red over the door (east) to violet (west). Same colors as model/trusses.scad.
+const RAINBOW = ['#8b2fc9', '#3f3dbf', '#1f7fe0', '#1fa64a', '#ffd21f', '#ff8412', '#e3201b'];
+const trussMats = { wood: mat('#cfa66a', { transparent: true }), ...RAINBOW.map(c => mat(c, { transparent: true })) };
 function prism(outline, x0, x1, z, material) {
   const shape = new THREE.Shape(outline.map(([y, h]) => new THREE.Vector2(y - 6, h)));
   const geo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false }).rotateY(Math.PI / 2);
@@ -249,9 +251,9 @@ function prism(outline, x0, x1, z, material) {
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
   trusses.add(m);
 }
-for (const x of S.TRUSS.xs) {
-  for (const o of S.TRUSS.lumber) prism(o, x - 0.75, x + 0.75, TOP, trussMats.wood);
-  for (const o of S.TRUSS.gussets) for (const s of [-1.25, 0.75]) prism(o, x + s, x + s + 0.5, TOP, trussMats.ply);
+for (const [i, x] of S.TRUSS.xs.entries()) {
+  for (const o of S.TRUSS.lumber) prism(o, x - 0.75, x + 0.75, TOP, trussMats[i]);
+  for (const o of S.TRUSS.gussets) for (const s of [-1.25, 0.75]) prism(o, x + s, x + s + 0.5, TOP, trussMats[i]);
 }
 for (const x of S.TRUSS.endXs) for (const o of S.TRUSS.end) prism(o, x - 2.75, x + 2.75, TOP - S.TRUSS.endDrop, trussMats.wood);
 scene.add(trusses);
