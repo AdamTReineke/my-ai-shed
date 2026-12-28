@@ -173,7 +173,8 @@ def job(spec):
         for i, w, x, y in m.posts:
             q = c.F[m.boards[f'w{i}']['foot']]
             loads[f'w{i}'] = dict(x=x, y=y, run=w['run'], **{k: float(q[0][c.sel[k]].max()) for k in c.keys},
-                                  slide=float((np.hypot(q[1], q[2]) / np.maximum(q[0], 1e-9))[c.gravity].max()))
+                                  **{n: float((np.hypot(q[1], q[2]) / np.maximum(q[0], 1e-9))[cols].max())
+                                     for n, cols in (('slide', c.gravity), ('slideQuake', c.quake))})
         piers = {s: {str(x): float(max(v[c.sel['snow']])) for x, v in c.beam_reactions(f'beam-{s}').items()} for s in ('south', 'north')}
         boards = {k: dict(name=b['name'], kind=b['kind']) for k, b in m.boards.items()} | {'sub': dict(name='Subfloor', kind='subfloor')}
         return dict(key=m.lay['key'], name=m.lay['name'], center=m.center, boards=boards,

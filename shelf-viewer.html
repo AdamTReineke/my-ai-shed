@@ -36,6 +36,10 @@
   #status { flex-basis: 100%; font-variant-numeric: tabular-nums; }
   #status.bad { color: var(--bad); font-weight: 650; }
   #play { min-width: 74px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  #legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 10px 0 4px; font-size: 12.5px; text-align: center; }
+  #legend i { display: block; height: 12px; border-radius: 3px; margin-bottom: 2px; }
+  #board h3 { font-size: 15px; margin: 12px 0 4px; }
+  tr.over td { color: var(--bad); font-weight: 650; }
   @media (max-width: 820px) { body { display: block; height: auto; } main { height: 68vh; } aside { height: auto; border-left: 0; } }
 </style>
 </head>
@@ -45,6 +49,7 @@
     <button data-view="corner">Corner</button><button data-view="top">Top</button>
     <button data-view="south">South shelves</button><button data-view="north">North shelves</button>
     <button data-view="aisle">Down the aisle</button><button data-view="legs">Legs on joists</button>
+    <button data-view="under">Floor frame</button>
   </div>
   <div id="player">
     <button id="prev" aria-label="Previous tub">‹ Tub</button>
@@ -71,6 +76,18 @@
   <div id="note" hidden></div>
   <div id="clip"></div>
 
+  <h2>Structural analysis</h2>
+  <label><input type="checkbox" id="showLoad"> Color boards by load</label>
+  <div id="load" hidden>
+    <label class="field">Load case <select id="case"></select></label>
+    <label class="field">Show <select id="metric"><option value="u">Strength used</option><option value="sagU">Sag, share of limit</option></select></label>
+    <div id="legend"></div>
+    <p id="worst"></p>
+    <div id="board"><p>Click a board or the floor for its numbers.</p></div>
+    <p class="note">40 lb per tub unless the load case says otherwise. Frame model from tools/fea, explained in docs/15-structural-analysis.md. A planning aid, not an engineer's review.</p>
+  </div>
+  <p class="note" id="noLoad" hidden></p>
+
   <h2>Selected tub</h2>
   <p id="picked">Click a tub to see what has to move before it comes out.</p>
 
@@ -88,6 +105,7 @@
 </aside>
 
 <script src="tools/shelf-layout.js"></script>
+<script src="tools/fea/results/shelf-analysis.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -171,6 +189,29 @@ for (const x of S.JOISTS) {
 }
 scene.add(joists);
 
+// ---------- structural results from tools/fea/run.py, loaded by script tag
+const FEA = window.SHELF_ANALYSIS;
+const BINS = [[0.25, '#cfe3f3', '0–25%'], [0.5, '#86b8dc', '25–50%'], [0.75, '#3f83b8', '50–75%'], [1, '#16466f', '75–100%'], [Infinity, '#c0271a', 'over']];
+const binMats = BINS.map(b => mat(b[1])), noneMat = mat('#d8d8d2');
+const floorMat = floor.material, floorBins = BINS.map(b => mat(b[1], { transparent: true, opacity: 0.45, depthWrite: false }));
+const floorNone = mat('#d8d8d2', { transparent: true, opacity: 0.45, depthWrite: false });
+const framing = new THREE.Group();
+for (const [id, b] of Object.entries(FEA?.framing ?? {})) {
+  if (id === 'sub') continue;  // the floor slab already drawn stands in for it
+  const m = boxMesh(b, noneMat, true);
+  m.userData.board = id;
+  framing.add(m);
+}
+floor.userData.board = 'sub';
+framing.visible = false;
+scene.add(framing);
+const pickBox = new THREE.BoxHelper(floor, '#ff8a00');
+pickBox.material.depthTest = false;
+pickBox.visible = false;
+scene.add(pickBox);
+let fea = null, boardPick = null;  // results for the layout on screen; id of the clicked board
+const loadOn = () => !!fea && $('showLoad').checked;
+
 // Walls fade out when the camera is behind them.
 const wallMat = () => mat('#f1efe7', { transparent: true, side: THREE.DoubleSide });
 const walls = [
@@ -248,6 +289,7 @@ function rebuild() {
   dispose(group); dispose(labels); dispose(legLabels);
   for (const w of model.wood) {
     const m = boxMesh(w, woodMat[w.kind], true);
+    m.userData.board = `w${model.wood.indexOf(w)}`;
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   }
@@ -285,10 +327,78 @@ function rebuild() {
       at.push(at[i - 1] + Math.max(6, Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y, p[i].z - p[i - 1].z)) * (i < 4 ? 0.45 : 1));
     return { p, at: at.map(d => d / at.at(-1)) };
   });
+  const saved = FEA?.layouts[state.option];
+  fea = saved?.key === S.geometryKey(model) ? saved : null;
+  if (!fea?.boards[boardPick] || boardPick?.[0] === 'w') boardPick = null;
+  $('showLoad').disabled = !fea;
+  $('noLoad').hidden = !!fea;
+  $('noLoad').textContent = !FEA ? 'No results file found. Run tools/fea/run.py.'
+    : state.deck !== 'cdx12' ? 'Only the 1/2" CDX deck was analyzed. Pick that deck to see results.'
+    : 'The saved results are for an older drawing. Run tools/fea/export.js, then tools/fea/run.py.';
   state.picked = null;
   $('scrub').max = model.tubs.length;
   state.at = Math.min(state.at, model.tubs.length);
-  panel(); place();
+  panel(); place(); showLoad();
+}
+
+/** One board's numbers for the chosen case. 'worst' takes the case with the highest value. */
+function boardResult(id, metric = $('metric').value) {
+  const all = fea.results[id];
+  if (!all) return null;
+  const cases = $('case').value === 'worst' ? Object.keys(all) : [$('case').value];
+  let best = null;
+  for (const c of cases) if (all[c]?.[metric] !== undefined && (!best || all[c][metric] > best[metric])) best = { case: c, ...all[c] };
+  return best;
+}
+const binOf = v => BINS.findIndex(b => v <= b[0]);
+
+function showLoad() {
+  const on = loadOn(), metric = $('metric').value;
+  $('load').hidden = !on;
+  framing.visible = on;
+  let worst = null;
+  const color = (mesh, plain, mats, none) => {
+    const r = on ? boardResult(mesh.userData.board) : null;
+    mesh.material = !on ? plain : r ? mats[binOf(r[metric])] : none;
+    if (r && (!worst || r[metric] > worst.r[metric])) worst = { id: mesh.userData.board, r };
+  };
+  model.wood.forEach((w, i) => color(group.children[i], woodMat[w.kind], binMats, noneMat));
+  framing.children.forEach(m => color(m, noneMat, binMats, noneMat));
+  color(floor, floorMat, floorBins, floorNone);
+  pickBox.visible = false;
+  if (!on) return;
+  const go = Object.assign(document.createElement('button'), { textContent: 'Show it' });
+  go.onclick = () => { boardPick = worst.id; showBoard(); };
+  $('worst').replaceChildren(`Highest: ${where(worst.id)}, ${pc(worst.r[metric])} (${fea.cases[worst.r.case].toLowerCase()}). `, go);
+  showBoard();
+}
+const pc = v => `${Math.round(v * 100)}%`;
+/** Board name plus enough to find it. */
+function where(id) {
+  const b = fea.boards[id], w = id[0] === 'w' ? model.wood[+id.slice(1)] : null;
+  if (!w) return b.name;
+  const x = Math.round((w.x0 + w.x1) / 2);
+  return `${b.name}, ${w.run === 'S' ? 'south' : 'north'} run, ${b.name.includes('side ledger') ? '' : `${x}" from the west wall`}`.replace(/, $/, '');
+}
+const CHECKS = { bending: 'Bending', shear: 'Shear', bearing: 'Crushing at supports', leg: 'Column (squash + bend)' };
+function showBoard() {
+  const box = $('board'), id = boardPick;
+  const mesh = id === 'sub' ? floor : id && [...group.children, ...framing.children].find(m => m.userData.board === id);
+  if (!mesh || !fea.results[id]) return void box.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Click a board or the floor for its numbers.' }));
+  pickBox.setFromObject(mesh);
+  pickBox.visible = true;
+  const r = boardResult(id), t = document.createElement('table');
+  const h = Object.assign(document.createElement('h3'), { textContent: where(id) });
+  if (!r) return void box.replaceChildren(h, Object.assign(document.createElement('p'), { textContent: 'No sag limit was checked for this board in this case.' }));
+  const panel = ['deck', 'subfloor'].includes(fea.boards[id].kind);
+  row(t, 'Load case', r.case === 'person' && r.at ? `Person at ${r.at.map(v => Math.round(v) + '"').join(', ')}` : fea.cases[r.case].split(/, | plus /)[0]);
+  for (const [k, name] of Object.entries(CHECKS)) if (r[k] !== undefined) row(t, name, pc(r[k]) + ' of capacity', r[k] > 1 ? 'over' : '');
+  if (r.M !== undefined) row(t, panel ? 'Moment per foot of width' : 'Largest moment', panel ? `${Math.round(r.M)} in-lb` : `${Math.round(r.M / 12)} ft-lb`);
+  if (r.V !== undefined) row(t, panel ? 'Shear per foot of width' : 'Largest shear', `${Math.round(r.V)} lb`);
+  if (r.R !== undefined) row(t, 'Largest support force', `${Math.round(r.R)} lb`);
+  if (r.P !== undefined) row(t, 'Load on the floor', `${Math.round(r.P)} lb`);
+  if (r.sag !== undefined) row(t, 'Sag, with long-term creep', `${r.sag.toFixed(2)}" of ${r.sagLimit.toFixed(2)}"`, r.sagU > 1 ? 'over' : '');
+  box.replaceChildren(h, t);
 }
 
 function place() {
@@ -393,7 +503,7 @@ const VIEWS = {
   corner: [[275, 305, 205], [86, 62, 40]], top: [[90, 65, 330], [90, 66, 0]],
   south: [[90, 300, 80], [90, 20, 38]], north: [[45, -150, 100], [45, 120, 38]],
   legs: [[90, 65, 300], [90, 66, 0]],
-  aisle: [[172, 81, 62], [0, 81, 58]],
+  aisle: [[172, 81, 62], [0, 81, 58]], under: [[250, 250, -120], [90, 62, 0]],
 };
 let hidden = null, legsOnly = false;
 function view(name) {
@@ -403,6 +513,7 @@ function view(name) {
   camera.position.copy(target).add(dir.multiplyScalar(name === 'aisle' ? 1 : Math.max(1, 1.35 / camera.aspect)));
   controls.target.copy(target);
   legsOnly = name === 'legs';
+  if (name === 'under' && fea && !$('showLoad').checked) { $('showLoad').checked = true; toggleLoad(); }
   hidden = name === 'south' ? 'N' : name === 'north' ? 'S' : null;  // drop the run in front of the camera
 }
 function resize() {
@@ -420,9 +531,29 @@ for (const id of ['tub', 'deck']) {
   $(id).value = state[id];
   $(id).onchange = e => { state[id] = e.target.value; rebuild(); };
 }
+$('case').add(new Option('Worst of every case', 'worst'));
+for (const [k, name] of Object.entries(Object.values(FEA?.layouts ?? {})[0]?.cases ?? {})) $('case').add(new Option(name, k));
+$('legend').replaceChildren(...BINS.map(([, c, name]) => {
+  const d = document.createElement('div'), i = document.createElement('i');
+  i.style.background = c;
+  d.append(i, name);
+  return d;
+}));
+/** Loads are easier to read without tubs, trusses and the clear zone; put them back afterwards. */
+const inTheWay = ['showTubs', 'showTrusses', 'showClear'];
+let before = null;
+function toggleLoad() {
+  const on = $('showLoad').checked;
+  if (on) before = inTheWay.map(id => $(id).checked);
+  inTheWay.forEach((id, i) => $(id).checked = on ? false : before?.[i] ?? true);
+  clearZone.visible = $('showClear').checked;
+  controls.maxPolarAngle = on ? Math.PI * 0.8 : Math.PI / 2;  // allow a look from below
+  showLoad(); place();
+}
+$('showLoad').onchange = toggleLoad;
+$('case').onchange = $('metric').onchange = showLoad;
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view(b.dataset.view); place(); });
 $('showClear').onchange = e => clearZone.visible = e.target.checked;
-$('showJoists').onchange = e => joists.visible = e.target.checked;
 $('showTubs').onchange = place;
 $('play').onclick = () => {
   if (!state.playing && state.at >= model.tubs.length) state.at = 0;
@@ -443,6 +574,19 @@ renderer.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
   const shown = tubMeshes.filter(g => g.visible).flatMap(g => g.children.filter(c => c.isMesh));
+  if (loadOn()) {
+    const boards = [...group.children.filter(o => o.userData.board && o.visible), ...framing.children, ...shown];
+    const hits = ray.intersectObjects(boards, false);
+    // The see-through floor is picked only where no board is behind it.
+    const first = hits[0]?.object, slab = ray.intersectObject(floor, false)[0];
+    const id = first?.userData.board ?? (first ? null : slab && 'sub');
+    if (!first?.userData.tub) {
+      boardPick = id === boardPick ? null : id;
+      pickBox.visible = false;
+      showBoard();
+      return;
+    }
+  }
   const t = ray.intersectObjects(shown, false)[0]?.object.userData.tub ?? null;
   state.picked = t === state.picked ? null : t;
   if (state.picked) state.at = model.tubs.length;  // blockers are counted for a full shed
@@ -450,6 +594,12 @@ renderer.domElement.addEventListener('pointerup', e => {
 });
 
 rebuild();
+if (q.has('load') && fea) {
+  $('showLoad').checked = true;
+  if (q.get('load') in fea.cases) $('case').value = q.get('load');
+  boardPick = q.get('board');
+  toggleLoad();
+}
 view(pick(q.get('view'), VIEWS, 'corner'));
 if (q.has('at')) jump(+q.get('at') || 0);
 if (q.has('pick')) { state.picked = model.tubs[+q.get('pick') - 1] ?? null; showPicked(); place(); }
@@ -477,6 +627,8 @@ renderer.setAnimationLoop(now => {
   // Straight down, solid chords would cover the tubs.
   const overhead = camera.position.y > TOP && controls.getPolarAngle() < 0.5;
   for (const m of Object.values(trussMats)) { m.opacity = overhead ? 0.3 : 1; m.depthWrite = !overhead; }
+  framing.visible = loadOn() && !legsOnly;
+  joists.visible = $('showJoists').checked && !framing.visible;
   labels.visible = $('showLabels').checked && !legsOnly;
   legLabels.visible = $('showLabels').checked && legsOnly;
   sun.castShadow = !legsOnly;

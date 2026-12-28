@@ -351,11 +351,11 @@ class ShedModel:
             A, Iv, Il, J = w and (T * D, D * T ** 3 / 12, T * D ** 3 / 12, rect(T, D)[3])
             self.run_member(f'w{i}', nodes, (A, Iv, Il, J), E)
             self.post_grid[i] = {round(z, 3): n for z, n in zip(zs, nodes)}
-            # Foot on the laminate: pushes, never pulls. The faint springs only hold a leg that has lifted.
+            # Foot on the laminate: pushes, never pulls, and friction holds it sideways. The faint springs only hold a leg that has lifted.
             at = int(np.argmin(abs(self.gx - x))), int(np.argmin(abs(self.gy - y)))
             fn = self.runner_nodes.get(at, self.fn[at])
             f.spring(nodes[0], 'x', 50.0), f.spring(nodes[0], 'y', 50.0), f.spring(nodes[0], 'Z', 50.0)
-            q = f.member('foot', fn, nodes[0], 5e5, 1e4, 1e4, 1e4, 'lv', 'lv', foot=True, board=f'w{i}')
+            q = f.member('foot', fn, nodes[0], 5e5, 1e4, 1e4, 1e4, '', 'lv', foot=True, board=f'w{i}')
             self.boards[f'w{i}']['foot'] = q
 
         for kind, host, z, node, L, x, y, board in joins:
