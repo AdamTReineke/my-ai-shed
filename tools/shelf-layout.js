@@ -99,9 +99,10 @@
   };
   const KERF = 0.125;
 
+  // x0/length place the leg lines. Ends listed in sideWalls have a ledger on that wall, not legs.
   const RUNS = [
-    { id: 'S', name: 'South wall', wall: 'south', x0: 0.5, length: 179, bays: 4, cols: 2, deep: 2 },
-    { id: 'N', name: 'North wall, west half', wall: 'north', x0: 0.5, length: 88, bays: 2, cols: 2, deep: 1 },
+    { id: 'S', name: 'South wall', wall: 'south', x0: 0.5, length: 179, bays: 4, cols: 2, deep: 2, sideWalls: ['west', 'east'] },
+    { id: 'N', name: 'North wall, west half', wall: 'north', x0: 0.5, length: 88, bays: 2, cols: 2, deep: 1, sideWalls: ['west'] },
   ];
   const runDepth = r => WALL_GAP + r.deep * SLOT.l + (r.deep - 1) * ROW_GAP + 0.35;
 
@@ -138,6 +139,7 @@
   function build({ option = '3+2', tub = 'greenmade', deck = 'cdx12' } = {}) {
     const opt = OPTIONS[option], dk = DECKS[deck];
     const wood = [], slots = [], cuts = [];
+    let hangers = 0;
 
     // Elevations: base[i] = surface that level i's tubs stand on.
     const base = [0], railBottom = [];
@@ -156,11 +158,13 @@
         kind, run: run.id,
         ...(run.wall === 'south' ? box(x0, x1, d0, d1, z0, z1) : box(x0, x1, ROOM.y - d1, ROOM.y - d0, z0, z1)),
       });
-      const pitch = (run.length - T) / run.bays, clear = pitch - T;
+      const pitch = (run.length - T) / run.bays;
+      const west = run.sideWalls.includes('west'), east = run.sideWalls.includes('east');
+      const end0 = west ? 0 : run.x0, end1 = east ? ROOM.x : run.x0 + run.length;  // shelf extents
 
       const postD = [depth - D];                                   // front row
       if (run.deep === 2) postD.push(WALL_GAP + SLOT.l + ROW_GAP / 2 - D / 2);  // middle row
-      for (let f = 0; f <= run.bays; f++)
+      for (let f = west ? 1 : 0; f <= run.bays - (east ? 1 : 0); f++)
         for (const d of postD) {
           const x = run.x0 + f * pitch;
           put('post', x, x + T, d, d + D, 0, postH);
@@ -171,22 +175,32 @@
         const z = railBottom[i];
         // Rails are two bays long and butt over a post.
         for (let b = 0; b < run.bays; b += 2) {
-          const x0 = b === 0 ? run.x0 : run.x0 + b * pitch + T / 2;
-          const x1 = b + 2 >= run.bays ? run.x0 + run.length : run.x0 + (b + 2) * pitch + T / 2;
+          const first = b === 0, final = b + 2 >= run.bays;
+          const x0 = first ? end0 : run.x0 + b * pitch + T / 2;
+          const x1 = final ? end1 : run.x0 + (b + 2) * pitch + T / 2;
+          const r0 = x0 + (first && west ? T : 0), r1 = x1 - (final && east ? T : 0);  // rails butt the side ledgers
           put('ledger', x0, x1, 0, T, z, z + D);
           cuts.push({ label: 'Ledger', len: x1 - x0 });
           for (const d of postD) {
-            put('rail', x0, x1, d - T, d, z, z + D);               // on the wall side of the post
-            cuts.push({ label: 'Rail', len: x1 - x0 });
+            put('rail', r0, r1, d - T, d, z, z + D);               // on the wall side of the post
+            cuts.push({ label: 'Rail', len: r1 - r0 });
+            hangers += (r0 > x0) + (r1 < x1);
           }
         }
-        for (let x = run.x0; x < run.x0 + run.length - EPS; x += 48)
-          put('deck', x, Math.min(x + 48, run.x0 + run.length), 0, depth, z + D, z + D + dk.t);
+        for (const x of [...(west ? [0] : []), ...(east ? [ROOM.x - T] : [])]) {
+          put('ledger', x, x + T, T, depth, z, z + D);
+          cuts.push({ label: 'Side ledger', len: depth - T });
+        }
+        for (let x = end0; x < end1 - EPS; x += 48)
+          put('deck', x, Math.min(x + 48, end1), 0, depth, z + D, z + D + dk.t);
       }
 
-      const gap = (clear - run.cols * SLOT.w) / (run.cols + 1);
       for (let b = 0; b < run.bays; b++) for (let c = 0; c < run.cols; c++) {
-        const cx = run.x0 + b * pitch + T + gap + c * (SLOT.w + gap) + SLOT.w / 2;
+        // Bay runs from leg to leg, or to the wall where there are no end legs.
+        const b0 = b === 0 && west ? 0 : run.x0 + b * pitch + T;
+        const b1 = b === run.bays - 1 && east ? ROOM.x : run.x0 + (b + 1) * pitch;
+        const gap = (b1 - b0 - run.cols * SLOT.w) / (run.cols + 1);
+        const cx = b0 + gap + c * (SLOT.w + gap) + SLOT.w / 2;
         for (let r = 0; r < run.deep; r++) {
           const d = WALL_GAP + SLOT.l / 2 + r * (SLOT.l + ROW_GAP);
           const cy = run.wall === 'south' ? d : ROOM.y - d;
@@ -210,7 +224,7 @@
         box: box(s.cx - t.w / 2, s.cx + t.w / 2, s.cy - t.l / 2, s.cy + t.l / 2, z, z + t.h) };
     });
 
-    const model = { option, opt, deck: dk, wood, tubs, aisle, base, railBottom, postH, topOfTubs, cuts,
+    const model = { option, opt, deck: dk, wood, tubs, aisle, base, railBottom, postH, topOfTubs, cuts, hangers,
       runs: RUNS.map(r => ({ ...r, depth: runDepth(r) })) };
     model.cost = costOf(model);
     model.structure = structureOf(model);

@@ -74,7 +74,7 @@
 
   <h2>Shelving cost</h2>
   <table id="cost"></table>
-  <p class="note">Dunn Lumber prices from February 2026 (docs/lumber.md, docs/receipts.csv). Screws are not included: the repo has no price for structural wood screws.</p>
+  <p class="note">Dunn Lumber prices from February 2026 (docs/lumber.md, docs/receipts.csv). Not included, as the repo has no price: structural screws and <span id="hangers"></span> 2×4 joist hangers.</p>
 
   <h2>Cut list</h2>
   <table id="cuts"></table>
@@ -356,6 +356,7 @@ function panel() {
   row($('cost'), 'Sales tax, 10.4%', usd(c.tax));
   row($('cost'), 'Total', usd(c.total), 'total');
   row($('cost'), 'Per tub stored', usd(c.total / model.tubs.length));
+  $('hangers').textContent = model.hangers;
   for (const x of c.cutList) row($('cuts'), `${x.qty} × ${x.label}, 2×4`, inch(x.len));
   const [so, no] = model.runs;
   $('deckCuts').textContent = `Each shelf level takes 4 plywood sheets. Cut each 8' sheet at ${inch(so.depth)} for the south shelf, grain running front to back; two of the offcuts trim to ${inch(no.depth)} for the north shelf.` +

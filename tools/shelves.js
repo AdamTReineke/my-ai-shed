@@ -18,7 +18,7 @@ const usd = n => '$' + n.toFixed(2);
 let failed = false;
 
 // Prove the checker can fail: shove a tub 3" into a post, and another 3" into its neighbour.
-for (const [col, dx, hit] of [[0, -3, 'post'], [1, -3, 'tub']]) {
+for (const [col, dx, hit] of [[2, -3, 'post'], [1, -3, 'tub']]) {
   const m = S.build(), t = m.tubs.find(t => t.run === 'S' && t.col === col && t.row === 1);
   t.at.x += dx;
   if (!S.check(m).some(b => b.startsWith(`tub ${t.i + 1},`) && b.includes(`hits ${hit}`))) {
@@ -42,7 +42,8 @@ for (const option of Object.keys(S.OPTIONS)) {
   console.log(`Shelf load ${s.psf.toFixed(0)} psf | rail ${(s.railBending * 100).toFixed(0)}% bending, ${s.railDeflection.toFixed(2)}" sag | deck ${(s.deckBending * 100).toFixed(0)}% bending, ${s.deckDeflection.toFixed(2)}" sag`);
   console.log(`Floor under stacks ${s.floorPsf.toFixed(0)} psf of ${s.floorLimit} psf design`);
   for (const l of m.cost.lines) console.log(`  ${String(l.qty).padStart(3)} × ${l.name.padEnd(26)} @ ${usd(l.each).padStart(6)}  ${usd(l.total).padStart(8)}`);
-  console.log(`  Total with 10.4% tax: ${usd(m.cost.total)} (${usd(m.cost.total / m.tubs.length)} per tub), fasteners not included`);
+  console.log(`  Total with 10.4% tax: ${usd(m.cost.total)} (${usd(m.cost.total / m.tubs.length)} per tub), hangers and screws not included`);
+  console.log(`  Not priced: ${m.hangers} 2×4 joist hangers (rail to side ledger) and screws`);
   console.log('  Cuts: ' + m.cost.cutList.map(c => `${c.qty} ${c.label.toLowerCase()} @ ${c.len.toFixed(2)}"`).join(', '));
 }
 process.exit(failed ? 1 : 0);
