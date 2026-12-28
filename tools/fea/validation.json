@@ -1,0 +1,303 @@
+{
+ "checks": [
+  {
+   "name": "Simple beam, even load: midspan sag",
+   "model": 0.15048335685035946,
+   "exact": 0.15057617719584415,
+   "error": 0.0006164344666817035,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Simple beam, even load: midspan moment",
+   "model": 7290.000000005588,
+   "exact": 7290.0,
+   "error": 7.665206375436037e-13,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in-lb"
+  },
+  {
+   "name": "Simple beam, 200 lb at midspan: sag",
+   "model": 0.0892304030734468,
+   "exact": 0.0892303272271669,
+   "error": 8.500056232711818e-07,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Simple beam, 200 lb at midspan: moment",
+   "model": 5399.999999992084,
+   "exact": 5400.0,
+   "error": 1.4659707193021421e-12,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in-lb"
+  },
+  {
+   "name": "Two-span beam: center reaction",
+   "model": 524.6759259162027,
+   "exact": 525.0,
+   "error": 0.00061728396913774,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "lb"
+  },
+  {
+   "name": "Two-span beam: moment over center support",
+   "model": 4396.388888474381,
+   "exact": 4410.0,
+   "error": 0.003086419847079134,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in-lb"
+  },
+  {
+   "name": "Joist with 18\" overhangs: midspan moment",
+   "model": 6470.000000001863,
+   "exact": 6480.0,
+   "error": 0.0015432098762557646,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in-lb"
+  },
+  {
+   "name": "Joist with 18\" overhangs: moment over beam",
+   "model": 809.9999999995052,
+   "exact": 810.0,
+   "error": 6.108211330425592e-13,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in-lb"
+  },
+  {
+   "name": "Beam with a hinge (seam behavior): support moment",
+   "model": 4409.9999999995825,
+   "exact": 4410.0,
+   "error": 9.466169344983539e-14,
+   "limit": 0.01,
+   "ok": true,
+   "unit": "in-lb"
+  },
+  {
+   "name": "Square plate, even load: center sag (Timoshenko 0.00406)",
+   "model": 0.8753769666591432,
+   "exact": 0.8620867584000002,
+   "error": 0.015416323391637728,
+   "limit": 0.02,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Square plate, center load: center sag (Timoshenko 0.0116)",
+   "model": 0.0010878698730735748,
+   "exact": 0.0010690559999999999,
+   "error": 0.017598585175682968,
+   "limit": 0.03,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Subfloor panel 64x48, even load: center sag (Navier series)",
+   "model": 2.63914906771922,
+   "exact": 2.6385915628796033,
+   "error": 0.00021128879795571318,
+   "limit": 0.03,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Subfloor panel 64x48, center load: center sag (Navier series)",
+   "model": 0.0024054177834046914,
+   "exact": 0.0023934347301832275,
+   "error": 0.0050066346369706406,
+   "limit": 0.03,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Leg pushed down 300 lb: foot + rails carry it",
+   "model": 299.9898093973219,
+   "exact": 300.0,
+   "error": 3.396867559369336e-05,
+   "limit": 0.01,
+   "ok": true,
+   "unit": ""
+  },
+  {
+   "name": "Leg pulled up 300 lb: force in its foot",
+   "model": 0.0,
+   "exact": 0.0,
+   "error": 0.0,
+   "limit": 1e-06,
+   "ok": true,
+   "unit": ""
+  },
+  {
+   "name": "Full 3 floor + 2 model: worst node sag vs PyNite analyze()",
+   "model": 0.16650780344223215,
+   "exact": 0.16650780344232832,
+   "error": 5.775889629188743e-13,
+   "limit": 1e-06,
+   "ok": true,
+   "unit": "in"
+  },
+  {
+   "name": "Full 3 floor + 2 model: largest difference at any node",
+   "model": 1.045871722560321e-12,
+   "exact": 0.0,
+   "error": 1.045871722560321e-12,
+   "limit": 1e-08,
+   "ok": true,
+   "unit": "in"
+  }
+ ],
+ "mesh": {
+  "3+2": {
+   "8.0": {
+    "nodes": 1316,
+    "reactions": 1.204463039773817e-12,
+    "joints": 1.090024581088009e-12,
+    "centerJoist": 0.34785555391412704,
+    "centerJoistShear": 0.35375025792790793,
+    "worstJoist": 0.4118886985278747,
+    "rail": 0.21553728523454238,
+    "deck": 0.3989587556153497,
+    "leg": 197.4499031211457,
+    "subfloorBending": 0.29160057213100893,
+    "subfloorShear": 0.479531213249758,
+    "subfloorPeak": 0.8907175900776824
+   },
+   "6.0": {
+    "nodes": 1891,
+    "reactions": 9.502177359706294e-13,
+    "joints": 1.5586830938260876e-12,
+    "centerJoist": 0.34568081286054103,
+    "centerJoistShear": 0.3537045215348176,
+    "worstJoist": 0.41117376585109217,
+    "rail": 0.21836391267777167,
+    "deck": 0.40323164624437646,
+    "leg": 198.43081408739397,
+    "subfloorBending": 0.29495347126230104,
+    "subfloorShear": 0.4859046940943042,
+    "subfloorPeak": 0.9944915795919151
+   },
+   "4.0": {
+    "nodes": 3613,
+    "reactions": 5.246997375412171e-13,
+    "joints": 9.852408448188616e-13,
+    "centerJoist": 0.34488145105086376,
+    "centerJoistShear": 0.3545652738756459,
+    "worstJoist": 0.41053604028765367,
+    "rail": 0.21706880676200016,
+    "deck": 0.4099297059115651,
+    "leg": 199.1284638401869,
+    "subfloorBending": 0.3033376874553953,
+    "subfloorShear": 0.5146576532219087,
+    "subfloorPeak": 1.2324255207943489
+   },
+   "3.0": {
+    "nodes": 6069,
+    "reactions": 1.7909388319618075e-12,
+    "joints": 6.649439342782714e-13,
+    "centerJoist": 0.3443264835464509,
+    "centerJoistShear": 0.3557501005009554,
+    "worstJoist": 0.41033679317451827,
+    "rail": 0.21744687592287373,
+    "deck": 0.41127049252020187,
+    "leg": 199.31530825703518,
+    "subfloorBending": 0.29811981124519,
+    "subfloorShear": 0.5088776199086938,
+    "subfloorPeak": 1.5598737313944147
+   },
+   "2.0": {
+    "nodes": 11819,
+    "reactions": 4.423165512709736e-12,
+    "joints": 1.183558786337204e-12,
+    "centerJoist": 0.34423167242249775,
+    "centerJoistShear": 0.3570376513637444,
+    "worstJoist": 0.4102670507909456,
+    "rail": 0.21696901850955586,
+    "deck": 0.41290079075149183,
+    "leg": 199.50072780039952,
+    "subfloorBending": 0.2963003895759713,
+    "subfloorShear": 0.509295045049013,
+    "subfloorPeak": 1.9837036764904519
+   }
+  },
+  "2+2+1": {
+   "8.0": {
+    "nodes": 1777,
+    "reactions": 2.004202764501415e-12,
+    "joints": 8.278648863608133e-13,
+    "centerJoist": 0.3875064084573944,
+    "centerJoistShear": 0.41541056960029304,
+    "worstJoist": 0.46662560024842625,
+    "rail": 0.24406760426062035,
+    "deck": 0.4001978365666826,
+    "leg": 317.24253805257615,
+    "subfloorBending": 0.4568081189351843,
+    "subfloorShear": 0.7347725287926711,
+    "subfloorPeak": 1.4007140690637563
+   },
+   "6.0": {
+    "nodes": 2587,
+    "reactions": 1.7233619111511834e-12,
+    "joints": 1.2087518900298192e-12,
+    "centerJoist": 0.3858845258653775,
+    "centerJoistShear": 0.41580815436333246,
+    "worstJoist": 0.46961259380025827,
+    "rail": 0.2492517973786224,
+    "deck": 0.4045351987093926,
+    "leg": 319.36910677874965,
+    "subfloorBending": 0.46456133092164825,
+    "subfloorShear": 0.7445332410553253,
+    "subfloorPeak": 1.5687681903097257
+   },
+   "4.0": {
+    "nodes": 4884,
+    "reactions": 2.1139027318800635e-12,
+    "joints": 1.3930065720635767e-12,
+    "centerJoist": 0.3857667621353369,
+    "centerJoistShear": 0.41739547444927017,
+    "worstJoist": 0.47129679574257355,
+    "rail": 0.2513355352871938,
+    "deck": 0.4110979316783765,
+    "leg": 320.5235007800479,
+    "subfloorBending": 0.48047426346456984,
+    "subfloorShear": 0.7912054277797228,
+    "subfloorPeak": 1.9489725045184252
+   },
+   "3.0": {
+    "nodes": 8151,
+    "reactions": 1.7058233216619211e-12,
+    "joints": 1.1766546828770937e-12,
+    "centerJoist": 0.38547666503271355,
+    "centerJoistShear": 0.4186424201969085,
+    "worstJoist": 0.4729235660167375,
+    "rail": 0.25255996877592013,
+    "deck": 0.41273094613824496,
+    "leg": 320.9110403124562,
+    "subfloorBending": 0.47328533012332463,
+    "subfloorShear": 0.7822626818568567,
+    "subfloorPeak": 2.3547946007106484
+   },
+   "2.0": {
+    "nodes": 15799,
+    "reactions": 2.3264883102115894e-12,
+    "joints": 1.7512143412045684e-12,
+    "centerJoist": 0.385618077270224,
+    "centerJoistShear": 0.4200490329628173,
+    "worstJoist": 0.47426678488207347,
+    "rail": 0.2530316966249158,
+    "deck": 0.41605110109863636,
+    "leg": 321.15760967334694,
+    "subfloorBending": 0.4709020391768443,
+    "subfloorShear": 0.782869244222734,
+    "subfloorPeak": 3.005376411346327
+   }
+  }
+ }
+}

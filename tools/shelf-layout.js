@@ -239,6 +239,15 @@
     return model;
   }
 
+  /** Fingerprint of every board, so saved analysis results can be matched to the drawing they came from. */
+  function geometryKey(m) {
+    let h = 5381;
+    const text = [LAMINATE, ...JOISTS, ...m.wood.flatMap(w => [w.kind, w.x0, w.x1, w.y0, w.y1, w.z0, w.z1])]
+      .map(v => typeof v === 'number' ? v.toFixed(3) : v).join();
+    for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+
   const boxAt = (tub, p) => {
     const t = TUBS[tub.brand];
     return box(p.x - t.w / 2, p.x + t.w / 2, p.y - t.l / 2, p.y + t.l / 2, p.z, p.z + t.h);
@@ -391,5 +400,5 @@
   }
 
   return { ROOM, LAMINATE, TRUSS, TRUSS_Z, DOOR, JOISTS, JOIST_T, joistOffset, KEEP_CLEAR, TUBS, SLOT, TUB_LB, OPTIONS, DECKS, FIXED, LIFT,
-    build, path, boxAt, check, blockers, overlaps, packStuds };
+    build, geometryKey, path, boxAt, check, blockers, overlaps, packStuds };
 });

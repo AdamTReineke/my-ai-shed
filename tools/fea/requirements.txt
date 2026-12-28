@@ -1,0 +1,6 @@
+# Frame analysis environment, Python 3.12. See docs/15-structural-analysis.md.
+PyNiteFEA==3.4.0
+numpy==2.6.0
+scipy==1.18.1
+matplotlib==3.11.2
+prettytable==3.19.0
