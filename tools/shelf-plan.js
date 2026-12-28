@@ -48,10 +48,12 @@ const parts = [
   ['H', 'Top rails, south', '2×4', ...same(R('S', false)), 'Laid flat'],
   ['H', 'Top rail, north', '2×4', ...same(R('N', false)), 'Laid flat'],
   ['J', 'Joint blocks', '2×3', 2, Z1 - D, 'Rip a 2×4 to 2½"'],
+  ['K', 'Foot plates', '½" ply', legs.S.length * 2, 10, '3½" wide, from deck offcuts'],
 ];
+const plateScrews = legs.S.length * 2 * 7;
 // Everything comes out of 96" 2x4s. Two 1½" strips come out of one board.
 const cuts = [];
-for (const [k, , , q, l] of parts) for (let i = 0; i < (k === 'G' ? 0 : q); i++) cuts.push(l);
+for (const [k, , , q, l] of parts) for (let i = 0; i < ('GK'.includes(k) ? 0 : q); i++) cuts.push(l);
 const strips = parts.filter(p => p[0] === 'G').flatMap(p => Array(p[3]).fill(p[4]));
 for (let i = 0; i < strips.length; i += 2) cuts.push(Math.max(...strips.slice(i, i + 2)));
 const bins = [];
@@ -97,7 +99,6 @@ const joints = [
   ['Top rail to side ledger', '2', ends(false) * 2, 'Straight down, ¾" from the end. Predrill.'],
   ['Top rail to leg, rail running past', '2', (through + legs.N.length) * 2, 'Straight down into the leg top. Predrill.'],
   ['Top rail ends at center leg', '1 per rail', onCenter * 2, 'Predrill, ⅜" from the rail end. The deck above ties the two rails together.'],
-  ['South leg to runner', '2', legs.S.length * 2, 'One from each side, at an angle, starting 1¼" up. Never into the floor.'],
 ];
 const big = joints.reduce((s, j) => s + j[2], 0);
 const buy = n => Math.ceil(n * 1.1 / 25) * 25;
@@ -238,14 +239,16 @@ function details() {
   const d4 = rect(0, -1, 5.5, 8, 'wood2') + rect(5.5, -1, 0.5, 8, 'ply') + rect(6, 1, T, D, 'cut') + drv(7.5, 1.9, 4, 1.9) + drv(7.5, 3.6, 4, 3.6)
     + text(2, 5.8, 'stud') + text(7, 5.9, 'ledger D or F', { a: 'start' }) + text(6.3, -0.2, '½" plywood', { a: 'start' });
   const d5 = rect(-0.5, -4, 0.5, 14, 'ply') + rect(0, D, T, D, 'cut') + rect(0, 0, 9, D, 'wood') + drv(1.6, 2, 0.6, 5.0) + text(5, 1.6, 'rail E') + text(2, 5.8, 'side ledger F', { a: 'start' }) + text(-0.9, 9, 'side wall', { a: 'end' });
-  const d6 = rect(0, 0, 14, D, 'run') + rect(5.25, -7, D, 7, 'wood') + drv(5.9, -1.25, 6.6, 1.75) + rect(0, D, 14, 0.5, 'ply') + text(2.5, 2, 'runner C') + text(9.1, -4, 'leg A', { a: 'start' }) + text(7, 5.2, 'laminate: no screws into it');
+  const d6 = rect(-0.75, 0, T, D, 'run') + rect(-0.75, -8.5, T, 8.5, 'wood') + rect(-1.25, -6.75, 0.5, 10, 'ply') + rect(0.75, -6.75, 0.5, 10, 'ply') + rect(-6, D, 12, 0.5, 'ply')
+    + [-5.8, -2.8, 0.8].map(y => drv(-1.25, y, 0.3, y) + drv(1.25, y + 1.2, -0.3, y + 1.2)).join('')
+    + text(1.7, -7.6, 'leg A', { a: 'start' }) + text(1.7, -3, 'plate K', { a: 'start' }) + text(1.7, 2.2, 'runner C', { a: 'start' }) + text(0, 5.1, 'laminate: no screws into it');
   return [
     detail('1. Lower rail past a leg.', d1, 'Seen from the wall. Three screws, zigzag, ¾" to 1" apart.', [-7.5, -4.5, 15, 15.5]),
     detail('2. Lower rails meet at the center leg.', d2, 'Seen from the wall. The block stands on the runner and carries both rail ends.', [-7.5, -4.5, 15, 16]),
     detail('3. Top rails meet at the center leg.', d3, 'Seen from the aisle. One screw per rail end. Legs where the rail runs past get two.', [-7.5, -2, 15, 12]),
     detail('4. Ledger on the wall.', d4, `3½" screw: 1½" ledger, ½" plywood, 1½" into the stud.`, [-0.5, -1.5, 13, 9]),
     detail('5. Lower rail on a side ledger.', d5, 'One angled screw from each face of the rail.', [-4.5, -4.5, 14.5, 15]),
-    detail('6. South leg on its runner.', d6, 'One angled screw from each side of the leg.', [-0.5, -7.5, 15, 13.5]),
+    detail('6. South leg on its runner.', d6, 'Seen from the aisle. A plate on each side stops the runner rolling.', [-7, -9, 14, 14.5]),
   ].join('');
 }
 
@@ -313,7 +316,7 @@ ${table(['Item', 'Qty', 'Notes'], [
   ['2×4 × 96", SPF or Hem-Fir, stamped #2 or better', bins.length, 'Includes the runners. No spares: add one or two.'],
   ['½" CDX plywood, 4×8', 8, 'Same 4-ply sheets as the walls. Check for leftovers first.'],
   ['#10 × 3½" structural wood screws', buy(big), `${big} used, plus about 10%. Not drywall screws.`],
-  ['#8 × 1⅝" deck or wood screws', buy(deckScrews), `${deckScrews} used, plus about 10%`],
+  ['#8 × 1⅝" deck or wood screws', buy(deckScrews + plateScrews), `${deckScrews} in the decks, ${plateScrews} in the foot plates, plus about 10%`],
   ['Straps for the tubs', '–', 'Not chosen yet. See the last step.'],
 ])}
 <p>Lumber and plywood come to about $${cost.toFixed(0)} with tax at February 2026 Dunn prices ($${PRICE.stud} per 2×4, $${PRICE.ply} per sheet). Screws and straps are extra.</p>
@@ -348,9 +351,10 @@ ${fig(front('S'), '<b>South shelves, facing south.</b> West is on the right. Hei
 ${fig(front('N'), '<b>North shelves, facing north.</b> The east end is open and stands on legs. The north side has no runners.', 'narrow')}
 <div class="page"></div>
 <h2>Joints</h2>
-<p>Every joint here uses #10 × 3½" structural wood screws. Predrill with a ⅛" bit anywhere within 2" of a board end.</p>
+<p>Every joint in the table uses #10 × 3½" structural wood screws. Predrill with a ⅛" bit anywhere within 2" of a board end.</p>
 <div class="grid">${details()}</div>
 ${table(['Joint', 'Screws', 'Total', 'How'], joints.map(j => [j[0], j[1], j[2], j[3]]), 'tight')}
+<p><b>Foot plates (K):</b> one on each side of every south leg, 3¼" down over the runner and ¼" clear of the floor. Use seven #8 × 1⅝" screws per plate: four into the leg, three into the runner. Offset the two sides so the screws miss each other.</p>
 <p><b>Nail gun:</b> fine for tacking a ledger level with one 3" ring-shank per stud. Then drive the screws. Don't count on nails for the back ledgers, which are pulled away from the wall.</p>
 
 <div class="page"></div>
@@ -386,7 +390,7 @@ ${fig(screwMap(1), `<b>Top deck.</b> ${deck[1].reduce((s, d) => s + d.screws.len
 <li><b>South runners (C).</b> Lay them on edge at the leg lines, tight to the south wall.</li>
 <li><b>Legs and lower rails.</b> Clamp the rails (E) level to the legs (A, B), with rail ends on the side ledgers. Check the legs are plumb and tight to the runner or floor, then screw.</li>
 <li><b>Center joint blocks (J).</b> Cut them to fit snugly under the rails, then screw them to the center legs.</li>
-<li><b>Leg feet.</b> Screw the south legs to the runners at an angle.</li>
+<li><b>Foot plates (K).</b> With the legs plumb and tight on the runners, screw a plate to each side of every south foot. Don't lean on or load the legs before this.</li>
 <li><b>Lower decks.</b> Lower each piece flat over the leg tops onto the rails. This takes two people. Screw them down.</li>
 <li><b>Top ledgers.</b> Side ledgers (F), then the ripped back ledgers (G).</li>
 <li><b>Top rails (H).</b> Lay them flat across the leg tops and side ledgers. Trim any leg that holds a rail up, shim any gap, then screw.</li>
@@ -403,7 +407,7 @@ ${fig(screwMap(1), `<b>Top deck.</b> ${deck[1].reduce((s, d) => s + d.screws.len
 </ul>
 
 <h2>Basis</h2>
-<p>Member strength comes from the frame model in <a href="15-structural-analysis.md">15-structural-analysis.md</a>. With runners, the busiest part at ${S.TUB_LB} lb per tub is the subfloor, at about 53% of capacity. Screw counts are hand checks against the model's joint forces. The joint blocks and deck screws weren't modeled. This is a planning aid, not an engineer's review.</p>
+<p>Member strength comes from the frame model in <a href="15-structural-analysis.md">15-structural-analysis.md</a>. With runners, the busiest part at ${S.TUB_LB} lb per tub is the subfloor, at about 53% of capacity. Screw counts are hand checks against the model's joint forces. The joint blocks, foot plates and deck screws weren't modeled. This is a planning aid, not an engineer's review.</p>
 </body></html>
 `;
 fs.writeFileSync(path.join(__dirname, '../docs/14-shelves.html'), html);

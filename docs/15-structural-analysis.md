@@ -23,7 +23,7 @@ Highest share of capacity used, all tubs in place at 40 lb:
 
 ### Cheap fix for 2+2+1
 
-Lay a 2×4 on edge under each pair of south legs, from the front leg to the back wall, and cut those legs 3½" shorter. That takes three pieces about 62" long, or three studs for about $15. The runner is 1½" wide, so it fits in the lane between tubs.
+Lay a 2×4 on edge under each pair of south legs, from the front leg to the back wall, and cut those legs 3½" shorter. That takes three pieces about 62" long, or three studs for about $15. The runner is 1½" wide, so it fits in the lane between tubs. The model holds the runner upright, so it doesn't check for the runner rolling sideways: screw a ½" plywood plate to both sides of each leg foot, lapping the runner (see the [build plan](14-shelves.html)).
 
 | 2+2+1 subfloor | All tubs 40 lb | 60 lb tubs at center |
 |---|---|---|
