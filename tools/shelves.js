@@ -45,8 +45,7 @@ for (const option of Object.keys(S.OPTIONS)) {
   if (m.opt.note) console.log(`NOTE: ${m.opt.note}`);
   console.log(`Floor under stacks ${s.floorPsf.toFixed(0)} psf of ${s.floorLimit} psf design`);
   for (const l of m.cost.lines) console.log(`  ${String(l.qty).padStart(3)} × ${l.name.padEnd(26)} @ ${usd(l.each).padStart(6)}  ${usd(l.total).padStart(8)}`);
-  console.log(`  Total with 10.4% tax: ${usd(m.cost.total)} (${usd(m.cost.total / m.tubs.length)} per tub), hangers and screws not included`);
-  console.log(`  Not priced: ${m.hangers} 2×4 joist hangers (rail to side ledger) and screws`);
+  console.log(`  Total with 10.4% tax: ${usd(m.cost.total)} (${usd(m.cost.total / m.tubs.length)} per tub), screws not included`);
   console.log('  Cuts: ' + m.cost.cutList.map(c => `${c.qty} ${c.label.toLowerCase()} @ ${c.len.toFixed(2)}"`).join(', '));
 }
 process.exit(failed ? 1 : 0);

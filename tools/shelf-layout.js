@@ -144,7 +144,6 @@
   function build({ option = '3+2', tub = 'greenmade', deck = 'cdx12' } = {}) {
     const opt = OPTIONS[option], dk = DECKS[deck];
     const wood = [], slots = [], cuts = [];
-    let hangers = 0;
 
     // Elevations: base[i] = surface that level i's tubs stand on.
     const base = [0], railBottom = [];
@@ -183,7 +182,6 @@
           const first = b === 0, final = b + 2 >= run.bays;
           const x0 = first ? end0 : run.x0 + b * pitch + T / 2;
           const x1 = final ? end1 : run.x0 + (b + 2) * pitch + T / 2;
-          const r0 = x0 + (first && west ? T : 0), r1 = x1 - (final && east ? T : 0);  // rails butt the side ledgers
           put('ledger', x0, x1, 0, T, z, z + h);
           cuts.push({ label: flat ? 'Top ledger, ripped to 1½" square' : 'Ledger', len: x1 - x0 });
           for (const d of postD) {
@@ -192,30 +190,23 @@
               cuts.push({ label: 'Top rail, flat', len: x1 - x0 });
               continue;
             }
-            put('rail', r0, r1, d - T, d, z, z + D);               // on the wall side of the post
-            cuts.push({ label: 'Rail', len: r1 - r0 });
-            hangers += (r0 > x0) + (r1 < x1);
+            put('rail', x0, x1, d - T, d, z, z + D);               // on the wall side of the post
+            cuts.push({ label: 'Rail', len: x1 - x0 });
           }
         }
+        // Rail ends rest on top of a side ledger mounted just below them, beside the end tubs.
         for (const x of [...(west ? [0] : []), ...(east ? [ROOM.x - T] : [])]) {
-          if (flat) {
-            // Too thin for hangers: rail ends rest on top of a side ledger mounted just below them.
-            put('ledger', x, x + T, 0, depth, z - D, z);
-            cuts.push({ label: 'Top side ledger', len: depth });
-            continue;
-          }
-          put('ledger', x, x + T, T, depth, z, z + D);
-          cuts.push({ label: 'Side ledger', len: depth - T });
+          put('ledger', x, x + T, 0, depth, z - D, z);
+          cuts.push({ label: 'Side ledger', len: depth });
         }
         for (let x = end0; x < end1 - EPS; x += 48)
           put('deck', x, Math.min(x + 48, end1), 0, depth, z + h, z + h + dk.t);
       }
 
       for (let b = 0; b < run.bays; b++) for (let c = 0; c < run.cols; c++) {
-        // Bay runs from leg to leg, or to the wall where there are no end legs.
-        const atWall = opt.flatTop ? T : 0;  // room beside the end tubs for the top side ledger
-        const b0 = b === 0 && west ? atWall : run.x0 + b * pitch + T;
-        const b1 = b === run.bays - 1 && east ? ROOM.x - atWall : run.x0 + (b + 1) * pitch;
+        // Bay runs from leg to leg, or to the side ledger where there are no end legs.
+        const b0 = b === 0 && west ? T : run.x0 + b * pitch + T;
+        const b1 = b === run.bays - 1 && east ? ROOM.x - T : run.x0 + (b + 1) * pitch;
         const gap = (b1 - b0 - run.cols * SLOT.w) / (run.cols + 1);
         const cx = b0 + gap + c * (SLOT.w + gap) + SLOT.w / 2;
         for (let r = 0; r < run.deep; r++) {
@@ -241,7 +232,7 @@
         box: box(s.cx - t.w / 2, s.cx + t.w / 2, s.cy - t.l / 2, s.cy + t.l / 2, z, z + t.h) };
     });
 
-    const model = { option, opt, deck: dk, wood, tubs, aisle, base, railBottom, postH, topOfTubs, cuts, hangers,
+    const model = { option, opt, deck: dk, wood, tubs, aisle, base, railBottom, postH, topOfTubs, cuts,
       runs: RUNS.map(r => ({ ...r, depth: runDepth(r) })) };
     model.cost = costOf(model);
     model.structure = structureOf(model);
