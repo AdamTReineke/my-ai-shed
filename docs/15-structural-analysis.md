@@ -77,7 +77,7 @@ A #10 wood screw in Hem-Fir carries about 100 lb sideways, and about 100 lb of p
 
 - **Rail to leg, where the rail runs past:** three #10 × 3".
 - **Rail to leg, where two rails meet:** each rail gets only ¾" of the leg, so screws there will likely split the end. Stand a 2×3 (or a 2×4 ripped to 2½") under the rails against the leg, so the rails rest on wood. A full 2×4 is too wide for the 2⅞" lane between tubs.
-- **Ledger to stud:** two #10 screws per stud, with at least 1½" of thread in the stud. Add the thickness of any wall panel or drywall behind the ledger to the screw length.
+- **Ledger to stud:** two #10 × 3½" screws per stud. That passes through the 1½" ledger and the 1/2" CDX wall covering and leaves 1½" in the stud. A 3" screw leaves only 1", which is too short for full side load.
 - **Back ledger joint at x = 90":** two ledger ends share one stud, with ¾" each. Predrill, or move the joint.
 
 ## What was modeled
@@ -151,7 +151,6 @@ Each uncertain input was run low and high: subfloor stiffness, seams, joint stif
 
 ## Confirm on site
 
-- What sits between the ledgers and the studs, and how thick. It sets screw length.
 - The grade stamp on the shelf 2×4s. Dunn's "Framing Stud" may not be #2.
 - Joist positions under the legs. The model uses the drawn layout.
 
