@@ -42,6 +42,10 @@ node tools/siding-cuts.js --scad      # also writes model/siding_data.scad
 
 Open `shelf-viewer.html` directly in a browser (three.js comes from a CDN, so it needs a connection). Geometry, clip checking and cost live in `tools/shelf-layout.js`, shared with `tools/shelves.js`. Its room and door dimensions mirror `model/dimensions.scad`, and its prices come from `docs/lumber.md` and `docs/receipts.csv`; update them together.
 
+## Shelf Build Plan
+
+`docs/14-shelves.html` is generated. Edit `tools/shelf-plan.js`, then run `node tools/shelf-plan.js`. It reads stud positions from `tools/fea/geometry.json`.
+
 ## Shelf Frame Analysis
 
 `tools/fea/` holds a PyNite (Python) frame model of the shelves and floor; see `docs/15-structural-analysis.md` for setup and results. After changing shelf geometry, run `node tools/fea/export.js`, then `validate.py` and `run.py` with `tools/fea/.venv`'s Python. The viewer reads `tools/fea/results/shelf-analysis.js`.

@@ -2,7 +2,7 @@
 
 Interactive model: open [`shelf-viewer.html`](../shelf-viewer.html) in a browser. Numbers: `node tools/shelves.js`. Strength of the shelves and floor together: [15 — Structural Analysis](15-structural-analysis.md).
 
-**Status:** proposal. Stacking option not chosen yet.
+**Status:** 2 floor + 2 + 1 chosen, with runners under the south legs. Printable build plan: [`14-shelves.html`](14-shelves.html).
 
 ## Requirements
 
@@ -71,7 +71,7 @@ The joists are fine in every layout. The center joist is at 33–42% of capacity
 
 - Legs stand on the laminate. If it is a floating floor, don't screw them through it: that pins the floor and it can buckle. Hold the legs with the rails and ledger instead.
 - Measure real tubs, including handles and lid clips, and confirm how the two brands stack on each other. The model uses listed sizes.
-- Screws are not priced yet. Joint forces and starting sizes are in [15](15-structural-analysis.md#joint-forces). Where two rails meet on a center leg, stand a 2×3 under them so they rest on wood instead of hanging from screws near their ends.
+- Screws are not priced yet. The build plan has the screw schedule and deck pattern. Joint forces and starting sizes are in [15](15-structural-analysis.md#joint-forces). Where two rails meet on a center leg, stand a 2×3 under them so they rest on wood instead of hanging from screws near their ends.
 - Ledgers, rails and decks are drawn wall to wall with no slack. Measure each wall and trim to fit.
 - Seismic category D: nothing in this design stops tubs sliding off the shelf. Plan a strap or front lip.
 - The clear zone is drawn 36" deep, the usual electrical working space. Confirm with the inspector.
