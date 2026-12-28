@@ -133,14 +133,13 @@ Alternative: Simpson A35 framing angles (2 per block = 48 angles), each taking (
 
 ## 7. Subfloor — 3/4" Advantech to Joists
 
-6 sheets of 3/4" Advantech T&G, glued and nailed.
+6 sheets of 3/4" Advantech T&G, nailed. No glue was used, so the floor does not act as one section with the joists (see [15](15-structural-analysis.md)).
 
 - 8d ring-shank HDG nail (2.5" × 0.131") — **substituting 3" × 0.131" HDG ring-shank**
   - Qty: ~100 per sheet × 6 sheets = ~600 nails
   - In contact with: PT Hem-Fir joists and blocking (below), Advantech OSB panel (above)
   - Material depth: 3/4" Advantech + 2.25" penetration into joist = 3" — exceeds 1.5" IRC minimum; acceptable
   - Panel edges over joists/blocking at 6" o.c.; field at 12" o.c. into joists. Ring-shank provides better withdrawal resistance. HDG required — joists are PT.
-  - Plus: construction adhesive (PL Premium or Liquid Nails Subfloor) on joist tops before setting panels; reduces squeaks and increases diaphragm stiffness.
   - Purchased 2026-02-20 (Home Depot): DeWalt 3" .131 Ring Shank HDG Framing Nails (shared pool with §6, §10, §13). ✓
 
 ---

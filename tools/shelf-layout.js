@@ -76,7 +76,7 @@
     '2+1+1': { name: '2 floor + 1 + 1', levels: [2, 1, 1] },
     // Only fits with the top rails laid flat on the legs and tighter gaps.
     '2+2+1': { name: '2 floor + 2 + 1', levels: [2, 2, 1], flatTop: true, headroom: 1,
-      note: 'Top rails lie flat to save height. Keep shelf tubs to about 25 lb: at 40 lb the center joist is at or over its limit.' },
+      note: 'Top rails lie flat to save height. At 40 lb a tub the subfloor under the south middle legs is the tight spot: add a 2x4 runner under each pair (docs/15).' },
   };
 
   const LIFT = 0.75;        // a tub is slid in raised by this much, then set down

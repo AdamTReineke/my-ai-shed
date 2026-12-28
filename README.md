@@ -23,6 +23,7 @@ I'm building a shed and this repository documents the design.
 - [12 — Metal Roof](docs/12-metal-roof.md)
 - [13 — Siding Installation](docs/13-siding.md)
 - [14 — Storage Shelves](docs/14-shelves.md)
+- [15 — Structural Analysis: Shelves and Floor](docs/15-structural-analysis.md)
 - [A1 — Errata & Documentation Inconsistencies](docs/A1-errata.md)
 - [A2 — Eaves & Overhangs](docs/A2-eaves-proposal.md)
 - [A3 — Batten & Purlin Grid](docs/A3-purlin-proposal.md)

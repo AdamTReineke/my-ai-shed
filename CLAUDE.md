@@ -42,6 +42,10 @@ node tools/siding-cuts.js --scad      # also writes model/siding_data.scad
 
 Open `shelf-viewer.html` directly in a browser (three.js comes from a CDN, so it needs a connection). Geometry, clip checking and cost live in `tools/shelf-layout.js`, shared with `tools/shelves.js`. Its room and door dimensions mirror `model/dimensions.scad`, and its prices come from `docs/lumber.md` and `docs/receipts.csv`; update them together.
 
+## Shelf Frame Analysis
+
+`tools/fea/` holds a PyNite (Python) frame model of the shelves and floor; see `docs/15-structural-analysis.md` for setup and results. After changing shelf geometry, run `node tools/fea/export.js`, then `validate.py` and `run.py` with `tools/fea/.venv`'s Python. The viewer reads `tools/fea/results/shelf-analysis.js`.
+
 ## OpenSCAD Model
 
 The model lives in `model/shed_model.scad` and `include`s all the sub-files. Open it directly in OpenSCAD. Visibility of each structural layer is controlled by boolean variables at the top of `shed_model.scad` (e.g. `show_trusses`, `show_siding`).
@@ -92,7 +96,7 @@ These are the design record. When a calculator produces a result that changes th
 ## Key Design Parameters
 
 - **Shed**: 16' (E-W) × 12' (N-S), 8' walls
-- **Floor system**: 2×10 joists @ 16" o.c., 9' span + 18" cantilevers each end, over two 3-ply built-up beams on 6×6 posts
+- **Floor system**: 2×8 joists @ 16" o.c., 9' span + 18" cantilevers each end, over two 3-ply built-up beams on 6×6 posts
 - **Roof**: Queen-post trusses @ 24" o.c., 6/12 pitch, 1' overhang
 - **Wall cladding**: 7/16" OSB + 1×3 furring (rainscreen) + HardiePlank lap siding
 - **Location**: Redmond WA — 110 mph wind, 15 psf ground snow, seismic category D
