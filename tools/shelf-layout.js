@@ -16,6 +16,13 @@
   // interior face is 6" in from the exterior. In-swing, hinged on the west jamb.
   const DOOR = { x0: 140.25, x1: 171.75, clear0: 141.4375, clear1: 170.5625, height: 75, slab: 1.75 };
 
+  // Floor joists, 2x8 running north-south. From model/dimensions.scad: 16" o.c. starting at the
+  // west exterior face, plus one at the east end. Centers here are from the interior west wall.
+  const JOISTS = [...Array(12).keys()].map(i => 0.75 + 16 * i).concat(191.25).map(x => x - 6);
+  const JOIST_T = 1.5;
+  /** Distance from x to the nearest joist center. */
+  const joistOffset = x => Math.min(...JOISTS.map(j => Math.abs(j - x)));
+
   // North wall panel that must stay removable. 36" deep = usual electrical working space.
   const KEEP_CLEAR = { x0: 90, x1: 180, y0: 96, y1: 132, z0: 0, z1: 85 };
 
@@ -283,6 +290,6 @@
     };
   }
 
-  return { ROOM, DOOR, KEEP_CLEAR, TUBS, SLOT, TUB_LB, OPTIONS, DECKS, FIXED, LIFT,
+  return { ROOM, DOOR, JOISTS, JOIST_T, joistOffset, KEEP_CLEAR, TUBS, SLOT, TUB_LB, OPTIONS, DECKS, FIXED, LIFT,
     build, path, boxAt, check, blockers, overlaps, packStuds };
 });

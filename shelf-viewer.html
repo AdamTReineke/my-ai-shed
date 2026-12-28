@@ -43,7 +43,7 @@
   <div id="views">
     <button data-view="corner">Corner</button><button data-view="top">Top</button>
     <button data-view="south">South shelves</button><button data-view="north">North shelves</button>
-    <button data-view="aisle">Down the aisle</button>
+    <button data-view="aisle">Down the aisle</button><button data-view="legs">Legs on joists</button>
   </div>
   <div id="player">
     <button id="prev" aria-label="Previous tub">‹ Tub</button>
@@ -62,6 +62,7 @@
   <div class="checks">
     <label><input type="checkbox" id="showWalls" checked> Walls</label>
     <label><input type="checkbox" id="showClear" checked> Clear zone</label>
+    <label><input type="checkbox" id="showJoists" checked> Joists</label>
     <label><input type="checkbox" id="showTubs" checked> Tubs</label>
     <label><input type="checkbox" id="showLabels" checked> Labels</label>
   </div>
@@ -91,7 +92,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const S = window.ShelfLayout, $ = id => document.getElementById(id);
 const usd = n => '$' + n.toFixed(2);
-const inch = n => `${Math.floor(n + 1 / 32)}${['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'][Math.floor((n + 1 / 32) % 1 * 8 + 1e-6)] ?? ''}"`;
+const inch = n => `${Math.floor(n + 1 / 32) || (n < 1 / 16 ? 0 : '')}${['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'][Math.floor((n + 1 / 32) % 1 * 8 + 1e-6)] ?? ''}"`;
 
 // Shareable starting state, e.g. shelf-viewer.html?option=2%2B2&tub=mixed&at=40&view=top
 const q = new URLSearchParams(location.search);
@@ -156,6 +157,16 @@ const floor = boxMesh({ x0: 0, x1: R.x, y0: 0, y1: R.y, z0: -1, z1: 0 }, mat('#c
 floor.receiveShadow = true;
 scene.add(floor);
 
+// Joists under the subfloor, drawn as shadows on its surface.
+const joists = new THREE.Group();
+for (const x of S.JOISTS) {
+  if (x < 0 || x > R.x) continue;  // the end ones are under the walls
+  const m = boxMesh({ x0: x - S.JOIST_T / 2, x1: x + S.JOIST_T / 2, y0: 0, y1: R.y, z0: 0, z1: 0.12 }, mat('#8a744c'));
+  m.receiveShadow = true;
+  joists.add(m);
+}
+scene.add(joists);
+
 // Walls fade out when the camera is behind them.
 const wallMat = () => mat('#f1efe7', { transparent: true, side: THREE.DoubleSide });
 const walls = [
@@ -196,8 +207,8 @@ for (const [k, t] of Object.entries(S.TUBS)) {
 }
 const lidEdge = new THREE.LineBasicMaterial({ color: '#0f1a14', transparent: true, opacity: 0.5 });
 
-let model, tubMeshes = [], group = new THREE.Group(), labels = new THREE.Group(), problems = [];
-scene.add(group, labels);
+let model, tubMeshes = [], group = new THREE.Group(), labels = new THREE.Group(), legLabels = new THREE.Group(), problems = [];
+scene.add(group, labels, legLabels);
 const woodMat = { post: mat('#c99a5b'), rail: mat('#d9ad6c'), ledger: mat('#b98545'), deck: mat('#e3c48f') };
 
 function dispose(g) {
@@ -211,7 +222,7 @@ function dispose(g) {
 function rebuild() {
   model = S.build(state);
   problems = S.check(model);
-  dispose(group); dispose(labels);
+  dispose(group); dispose(labels); dispose(legLabels);
   for (const w of model.wood) {
     const m = boxMesh(w, woodMat[w.kind], true);
     m.castShadow = m.receiveShadow = true;
@@ -237,6 +248,12 @@ function rebuild() {
     label('Keep clear 90"', 116, 122, 1),
     label('Door', (DR.x0 + DR.x1) / 2, 135, 82),
     label('S', 90, -12, 4), label('W', -14, 66, 4), label('E', 194, 66, 4), label('N', 90, 146, 4));
+
+  // Leg view: how far each leg's center is from the nearest joist's center.
+  for (const w of model.wood.filter(w => w.kind === 'post')) {
+    const x = (w.x0 + w.x1) / 2;
+    legLabels.add(label(inch(S.joistOffset(x)), Math.min(172, Math.max(8, x)), w.y1 + 5, 3, 6));
+  }
 
   // Time line: each tub's path at constant speed, with fast travel to the slot.
   model.paths = model.tubs.map(t => {
@@ -344,15 +361,17 @@ function showPicked() {
 const VIEWS = {
   corner: [[255, 285, 215], [86, 62, 20]], top: [[90, 65, 330], [90, 66, 0]],
   south: [[90, 300, 80], [90, 20, 38]], north: [[45, -150, 100], [45, 120, 38]],
+  legs: [[90, 65, 300], [90, 66, 0]],
   aisle: [[172, 81, 62], [0, 81, 38]],
 };
-let hidden = null;
+let hidden = null, legsOnly = false;
 function view(name) {
   const [p, t] = VIEWS[name];
   // Pull back on narrow screens so the 15' length still fits.
   const target = v3(...t), dir = v3(...p).sub(target);
   camera.position.copy(target).add(dir.multiplyScalar(name === 'aisle' ? 1 : Math.max(1, 1.35 / camera.aspect)));
   controls.target.copy(target);
+  legsOnly = name === 'legs';
   hidden = name === 'south' ? 'N' : name === 'north' ? 'S' : null;  // drop the run in front of the camera
 }
 function resize() {
@@ -372,11 +391,12 @@ for (const id of ['tub', 'deck']) {
 }
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view(b.dataset.view); place(); });
 $('showClear').onchange = e => clearZone.visible = e.target.checked;
-$('showLabels').onchange = e => labels.visible = e.target.checked;
+$('showJoists').onchange = e => joists.visible = e.target.checked;
 $('showTubs').onchange = place;
 $('play').onclick = () => {
   if (!state.playing && state.at >= model.tubs.length) state.at = 0;
   state.playing = !state.playing;
+  if (legsOnly) view('corner');
   unpick(); place();
 };
 const jump = n => { state.playing = false; state.at = Math.max(0, Math.min(model.tubs.length, n)); unpick(); place(); };
@@ -422,10 +442,17 @@ renderer.setAnimationLoop(now => {
     w.material.depthWrite = !behind;
     if (w.out[1] > 0) clearWall.visible = !behind;  // seen from outside it would only veil the shelves
   }
+  labels.visible = $('showLabels').checked && !legsOnly;
+  legLabels.visible = $('showLabels').checked && legsOnly;
+  sun.castShadow = !legsOnly;
   group.children.forEach((o, i) => {
+    if (model.wood[i]?.kind === 'post') {  // leg view: cut to 2" stubs so perspective doesn't shift them
+      o.scale.y = legsOnly ? 2 / model.postH : 1;
+      o.position.y = legsOnly ? 1 : model.postH / 2;
+    }
     const run = o.userData.tub?.run ?? model.wood[i]?.run;
-    if (!o.userData.tub) o.visible = run !== hidden;
-    else if (run === hidden) o.visible = false;
+    if (!o.userData.tub) o.visible = run !== hidden && (!legsOnly || model.wood[i].kind === 'post');
+    else if (run === hidden || legsOnly) o.visible = false;
   });
   renderer.render(scene, camera);
 });

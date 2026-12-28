@@ -44,6 +44,14 @@ Lumber and 1/2" CDX plywood, including 10.4% tax, excluding screws. February 202
 
 Worst case is 20 psf on the shelf: rails at 27% of bending capacity, deck at 54% with 0.16" sag. Stacks put 46 psf on the floor, against the 60 psf design load in [3 — Floor Joists](3-joists.md).
 
+Legs carry about 105–190 lb each at interior posts (up to 290 lb on conservative assumptions), against roughly 1,400 lb of buckling capacity.
+
+### Legs and floor joists
+
+The "Legs on joists" view in the viewer shows each leg over the 16" o.c. joists with its center-to-center offset. Only the center pair on the south side sits on a joist (3/4" off); the rest are 1¾" to 6½" off. Positions come from the model, so check the subfloor nail lines.
+
+The center joist is the tightest: about 68% of bending capacity from the tubs, and about 99% with a 200 lb person standing right over it, ignoring any load the subfloor spreads to neighboring joists. Keep the lightest shelf tubs near the center legs.
+
 ## Before building
 
 - Measure real tubs, including handles and lid clips, and confirm how the two brands stack on each other. The model uses listed sizes.
