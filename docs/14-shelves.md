@@ -1,0 +1,52 @@
+# 14 — Storage Shelves
+
+Interactive model: open [`shelf-viewer.html`](../shelf-viewer.html) in a browser. Numbers: `node tools/shelves.js`.
+
+**Status:** proposal. Stacking option not chosen yet.
+
+## Requirements
+
+- Usable interior 15' × 11' × 85" tall
+- North wall: 90" from the east end stays open so the wall panel by the door can come off for electrical inspection
+- Tubs, 40 lb each, used interchangeably:
+
+| Tub | Length | Width | Height |
+|---|---|---|---|
+| Greenmade (Costco) | 30.4" | 20.4" | 14.7" |
+| HDX (Home Depot) | 28.6" | 19.6" | 15.2" |
+
+Every slot is sized for 30.4" × 20.4" × 15.2", so either brand fits anywhere.
+
+## Layout
+
+- **South wall:** full length, two tubs deep, 8 columns
+- **North wall, west 88½":** one tub deep, 4 columns
+- **Aisle:** 39⅛"; tubs sit with the long side running front to back
+
+The north shelves are one deep on purpose. Two deep there (turned sideways) leaves a 29" aisle, but a 30.4" tub has to slide fully out of the south shelves.
+
+## Options
+
+Lumber and 1/2" CDX plywood, including 10.4% tax, excluding screws. February 2026 Dunn prices.
+
+| Stacking | Tubs | Shelving cost | Per tub | Headroom | Most tubs to move to reach one |
+|---|---|---|---|---|---|
+| 3 floor + 2 shelf | 100 | $179.75 | $1.80 | 3.8" | 5 |
+| 2 floor + 2 shelf | 80 | $169.42 | $2.12 | 19.0" | 3 |
+| 2 floor + 1 + 1 | 80 | $320.14 | $4.00 | 13.7" | 3 |
+
+## Construction
+
+- 2×4 ledger on the wall, screwed into every stud
+- 2×4 posts at the front (and middle, south side) every ~44"
+- 2×4 rails on edge, screwed to the wall side of the posts
+- 1/2" CDX deck, 8' grain front to back. One sheet makes a 48" length of south shelf, and its offcut makes the north shelf
+
+Worst case is 20 psf on the shelf: rails at 27% of bending capacity, deck at 54% with 0.16" sag. Stacks put 46 psf on the floor, against the 60 psf design load in [3 — Floor Joists](3-joists.md).
+
+## Before building
+
+- Measure real tubs, including handles and lid clips, and confirm how the two brands stack on each other. The model uses listed sizes.
+- Rail-to-post and ledger screws are not sized or priced yet.
+- Seismic category D: nothing in this design stops tubs sliding off the shelf. Plan a strap or front lip.
+- The clear zone is drawn 36" deep, the usual electrical working space. Confirm with the inspector.

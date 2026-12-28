@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shed shelf viewer</title>
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  :root { --ink: #1f2623; --muted: #5d6661; --line: #cfd3cc; --panel: #fbfbf8; --accent: #1d6b45; --bad: #c0271a; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: #e4e7e1; display: grid; grid-template-columns: minmax(0, 1fr) 370px; }
+  main { position: relative; height: 100vh; overflow: hidden; }
+  canvas { display: block; }
+  aside { height: 100vh; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 18px 20px 28px; }
+  h1 { font-size: 21px; margin: 0 0 14px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  button, select { font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 7px 11px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #options { display: grid; gap: 6px; }
+  #options button { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; text-align: left; }
+  #options button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .field { display: grid; grid-template-columns: 90px 1fr; align-items: center; margin-top: 8px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+  #clip { border-radius: 6px; padding: 9px 12px; margin-top: 14px; background: #e0eee5; color: #14502f; }
+  #clip.bad { background: #fbe3e0; color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  td { padding: 4px 0; border-bottom: 1px solid #e6e8e2; vertical-align: top; }
+  td:last-child { text-align: right; white-space: nowrap; padding-left: 10px; }
+  tr.total td { font-weight: 650; border-bottom: 0; }
+  p { margin: 8px 0; } .note { color: var(--muted); font-size: 13.5px; }
+  #views { position: absolute; top: 14px; left: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+  #player { position: absolute; left: 14px; right: 14px; bottom: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  #scrub { flex: 1 1 200px; accent-color: var(--accent); }
+  #status { flex-basis: 100%; font-variant-numeric: tabular-nums; }
+  #status.bad { color: var(--bad); font-weight: 650; }
+  #play { min-width: 74px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (max-width: 820px) { body { display: block; height: auto; } main { height: 68vh; } aside { height: auto; border-left: 0; } }
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="views">
+    <button data-view="corner">Corner</button><button data-view="top">Top</button>
+    <button data-view="south">South shelves</button><button data-view="north">North shelves</button>
+    <button data-view="aisle">Down the aisle</button>
+  </div>
+  <div id="player">
+    <button id="prev" aria-label="Previous tub">‹ Tub</button>
+    <button id="play">Play</button>
+    <button id="next" aria-label="Next tub">Tub ›</button>
+    <input id="scrub" type="range" min="0" step="0.01" aria-label="Loading progress">
+    <select id="speed" aria-label="Speed"><option value="0.35">Slow</option><option value="1" selected>Normal</option><option value="4">Fast</option><option value="12">Very fast</option></select>
+    <div id="status">Loading the 3D view…</div>
+  </div>
+</main>
+<aside>
+  <h1>Shed shelves</h1>
+  <div id="options"></div>
+  <label class="field">Tubs <select id="tub"><option value="greenmade">Greenmade (Costco)</option><option value="hdx">HDX (Home Depot)</option><option value="mixed">Both, mixed</option></select></label>
+  <label class="field">Shelf deck <select id="deck"></select></label>
+  <div class="checks">
+    <label><input type="checkbox" id="showWalls" checked> Walls</label>
+    <label><input type="checkbox" id="showClear" checked> Clear zone</label>
+    <label><input type="checkbox" id="showTubs" checked> Tubs</label>
+    <label><input type="checkbox" id="showLabels" checked> Labels</label>
+  </div>
+  <div id="clip"></div>
+
+  <h2>Selected tub</h2>
+  <p id="picked">Click a tub to see what has to move before it comes out.</p>
+
+  <h2>Shelving cost</h2>
+  <table id="cost"></table>
+  <p class="note">Dunn Lumber prices from February 2026 (docs/lumber.md, docs/receipts.csv). Screws are not included: the repo has no price for structural wood screws.</p>
+
+  <h2>Cut list</h2>
+  <table id="cuts"></table>
+  <p class="note" id="deckCuts"></p>
+
+  <h2>Fit and load</h2>
+  <table id="facts"></table>
+  <p class="note">Every slot is sized for the larger tub in each direction, so either brand fits anywhere. Loads assume 40 lb per tub and are simple-span checks, not an engineer's review.</p>
+</aside>
+
+<script src="tools/shelf-layout.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const S = window.ShelfLayout, $ = id => document.getElementById(id);
+const usd = n => '$' + n.toFixed(2);
+const inch = n => `${Math.floor(n + 1 / 32)}${['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'][Math.floor((n + 1 / 32) % 1 * 8 + 1e-6)] ?? ''}"`;
+
+// Shareable starting state, e.g. shelf-viewer.html?option=2%2B2&tub=mixed&at=40&view=top
+const q = new URLSearchParams(location.search);
+const pick = (v, set, d) => (v in set ? v : d);
+const state = {
+  option: pick(q.get('option'), S.OPTIONS, '3+2'),
+  tub: pick(q.get('tub'), { greenmade: 1, hdx: 1, mixed: 1 }, 'greenmade'),
+  deck: pick(q.get('deck'), S.DECKS, 'cdx12'),
+  at: Infinity, playing: false, picked: null,
+};
+
+// ---------- scene. Layout (x east, y north, z up) maps to three (x, z, -y).
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+$('stage').prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#e4e7e1');
+const camera = new THREE.PerspectiveCamera(42, 1, 1, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2;
+scene.add(new THREE.HemisphereLight('#ffffff', '#a8a294', 2.2));
+const sun = new THREE.DirectionalLight('#fff6e6', 2.2);
+sun.position.set(230, 330, -260);
+sun.target.position.set(90, 0, -66);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 50, far: 900 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.4;
+scene.add(sun, sun.target);
+
+const v3 = (x, y, z) => new THREE.Vector3(x, z, -y);
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+const edgeMat = new THREE.LineBasicMaterial({ color: '#5b4526', transparent: true, opacity: 0.55 });
+
+function boxMesh(b, material, edges = false) {
+  const geo = new THREE.BoxGeometry(b.x1 - b.x0, b.z1 - b.z0, b.y1 - b.y0);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.copy(v3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2));
+  if (edges) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+  return mesh;
+}
+function label(text, x, y, z, size = 7) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = '600 44px system-ui, sans-serif';
+  g.font = font;
+  c.width = g.measureText(text).width + 36; c.height = 66;
+  g.font = font; g.fillStyle = 'rgba(251,251,248,.93)'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#1f2623'; g.textBaseline = 'middle'; g.fillText(text, 18, 35);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }));
+  s.scale.set(size * c.width / c.height, size, 1);
+  s.position.copy(v3(x, y, z));
+  s.renderOrder = 10;
+  return s;
+}
+
+const R = S.ROOM, DR = S.DOOR, K = S.KEEP_CLEAR;
+const floor = boxMesh({ x0: 0, x1: R.x, y0: 0, y1: R.y, z0: -1, z1: 0 }, mat('#cdbb98'));
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Walls fade out when the camera is behind them.
+const wallMat = () => mat('#f1efe7', { transparent: true, side: THREE.DoubleSide });
+const walls = [
+  { out: [0, -1], parts: [[-6, 186, -6, 0, 0, R.z]] },
+  { out: [-1, 0], parts: [[-6, 0, 0, R.y, 0, R.z]] },
+  { out: [1, 0], parts: [[R.x, 186, 0, R.y, 0, R.z]] },
+  { out: [0, 1], parts: [[-6, DR.x0, R.y, 138, 0, R.z], [DR.x1, 186, R.y, 138, 0, R.z], [DR.x0, DR.x1, R.y, 138, 76.5, R.z]] },
+].map(w => {
+  const material = wallMat(), group = new THREE.Group();
+  for (const [x0, x1, y0, y1, z0, z1] of w.parts) {
+    const m = boxMesh({ x0, x1, y0, y1, z0, z1 }, material);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  scene.add(group);
+  return { ...w, material, group };
+});
+scene.add(boxMesh(S.FIXED.find(f => f.kind === 'open door'), mat('#7d9bb0', { transparent: true, opacity: 0.6 }), true));
+
+const clearZone = new THREE.Group();
+clearZone.add(boxMesh({ ...K, z1: 0.3 }, mat('#e2b400', { transparent: true, opacity: 0.45 })));
+const clearWall = boxMesh({ x0: K.x0, x1: DR.x0, y0: R.y - 0.4, y1: R.y - 0.1, z0: 0, z1: R.z }, mat('#e2b400', { transparent: true, opacity: 0.35 }));
+clearZone.add(clearWall);
+scene.add(clearZone);
+
+// ---------- tubs: tapered body plus lid, exactly filling the listed dimensions
+const COLORS = { greenmade: ['#2f6b46', '#24523a'], hdx: ['#34373a', '#e0b21c'] };
+const tubGeo = {};
+for (const [k, t] of Object.entries(S.TUBS)) {
+  const lid = 1.3, bodyH = t.h - lid;
+  const body = new THREE.BoxGeometry(t.w - 0.8, bodyH, t.l - 0.8), p = body.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) { p.setX(i, p.getX(i) * 0.87); p.setZ(i, p.getZ(i) * 0.9); }
+  body.computeVertexNormals();
+  body.translate(0, bodyH / 2, 0);
+  const top = new THREE.BoxGeometry(t.w, lid, t.l);
+  top.translate(0, t.h - lid / 2, 0);
+  tubGeo[k] = { body, top, edges: new THREE.EdgesGeometry(top) };
+}
+const lidEdge = new THREE.LineBasicMaterial({ color: '#0f1a14', transparent: true, opacity: 0.5 });
+
+let model, tubMeshes = [], group = new THREE.Group(), labels = new THREE.Group(), problems = [];
+scene.add(group, labels);
+const woodMat = { post: mat('#c99a5b'), rail: mat('#d9ad6c'), ledger: mat('#b98545'), deck: mat('#e3c48f') };
+
+function dispose(g) {
+  g.traverse(o => {
+    if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); }
+    else if (o.isMesh && !o.userData.tub) o.geometry.dispose();
+  });
+  g.clear();
+}
+
+function rebuild() {
+  model = S.build(state);
+  problems = S.check(model);
+  dispose(group); dispose(labels);
+  for (const w of model.wood) {
+    const m = boxMesh(w, woodMat[w.kind], true);
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  }
+  tubMeshes = model.tubs.map(t => {
+    const g = new THREE.Group(), geo = tubGeo[t.brand];
+    const mats = COLORS[t.brand].map(c => mat(c, { roughness: 0.6 }));
+    [geo.body, geo.top].forEach((ge, i) => {
+      const m = new THREE.Mesh(ge, mats[i]);
+      m.castShadow = m.receiveShadow = true;
+      m.userData.tub = t;
+      g.add(m);
+    });
+    g.add(new THREE.LineSegments(geo.edges, lidEdge));
+    g.userData = { mats, tub: t };
+    group.add(g);
+    return g;
+  });
+  const a = model.aisle, mid = (a.y0 + a.y1) / 2;
+  labels.add(
+    label(`Aisle ${inch(a.y1 - a.y0)}`, 45, mid, 1),
+    label('Keep clear 90"', 116, 122, 1),
+    label('Door', (DR.x0 + DR.x1) / 2, 135, 82),
+    label('S', 90, -12, 4), label('W', -14, 66, 4), label('E', 194, 66, 4), label('N', 90, 146, 4));
+
+  // Time line: each tub's path at constant speed, with fast travel to the slot.
+  model.paths = model.tubs.map(t => {
+    const p = S.path(model, t), at = [0];
+    for (let i = 1; i < p.length; i++)
+      at.push(at[i - 1] + Math.max(6, Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y, p[i].z - p[i - 1].z)) * (i < 4 ? 0.45 : 1));
+    return { p, at: at.map(d => d / at.at(-1)) };
+  });
+  state.picked = null;
+  $('scrub').max = model.tubs.length;
+  state.at = Math.min(state.at, model.tubs.length);
+  panel(); place();
+}
+
+function place() {
+  const n = model.tubs.length, moving = Math.floor(state.at), f = state.at - moving;
+  let hit = null, live = null;
+  tubMeshes.forEach((g, i) => {
+    g.visible = $('showTubs').checked && (i < moving || (i === moving && f > 0));
+    let at = model.tubs[i].at;
+    if (i === moving && f > 0) {
+      const { p, at: times } = model.paths[i];
+      let s = 1;
+      while (s < p.length - 1 && times[s] < f) s++;
+      const u = (f - times[s - 1]) / (times[s] - times[s - 1]);
+      at = { x: p[s - 1].x + (p[s].x - p[s - 1].x) * u, y: p[s - 1].y + (p[s].y - p[s - 1].y) * u, z: p[s - 1].z + (p[s].z - p[s - 1].z) * u };
+      live = model.tubs[i];
+      const b = S.boxAt(live, at);
+      hit = [...S.FIXED, ...model.wood, ...model.tubs.slice(0, i).map(t => ({ kind: `tub ${t.i + 1}`, ...t.box }))].find(o => S.overlaps(b, o));
+    }
+    g.position.copy(v3(at.x, at.y, at.z));
+  });
+  paint(hit ? live : null);
+  $('scrub').value = state.at;
+  $('status').className = hit ? 'bad' : '';
+  const where = t => `${t.run === 'S' ? 'south' : 'north'} wall, column ${t.col + 1} from the west, ${t.row ? 'front' : model.runs.find(r => r.id === t.run).deep > 1 ? 'back' : 'single'} row, ${t.level ? `shelf ${t.level}` : 'floor'}, ${['bottom', 'second', 'third'][t.k]} in its stack`;
+  $('status').textContent = live
+    ? `Tub ${moving + 1} of ${n}: ${where(live)}. ${hit ? 'HITS ' + hit.kind : 'Clear.'}`
+    : moving === n ? `All ${n} tubs in place. Press Play to load them from empty.` : `${moving} of ${n} tubs in place.`;
+  $('play').textContent = state.playing ? 'Pause' : 'Play';
+}
+
+function paint(hitTub) {
+  const block = state.picked ? new Set(S.blockers(model, state.picked)) : null;
+  for (const g of tubMeshes) {
+    const t = g.userData.tub;
+    const glow = t === hitTub ? '#ff1500' : t === state.picked ? '#0a6cff' : block?.has(t) ? '#e06000' : '#000000';
+    for (const m of g.userData.mats) {
+      m.emissive.set(glow);
+      m.emissiveIntensity = 0.75;
+      const fade = !!block && t !== state.picked && !block.has(t);
+      if (fade !== m.transparent) { m.transparent = fade; m.opacity = fade ? 0.22 : 1; m.needsUpdate = true; }
+    }
+  }
+}
+
+function row(table, a, b, cls = '') {
+  const tr = table.insertRow();
+  tr.className = cls;
+  tr.insertCell().textContent = a;
+  tr.insertCell().textContent = b;
+}
+function panel() {
+  $('options').replaceChildren(...Object.entries(S.OPTIONS).map(([k, o]) => {
+    const m = S.build({ ...state, option: k }), b = document.createElement('button');
+    b.setAttribute('aria-pressed', k === state.option);
+    for (const s of [o.name, `${m.tubs.length} tubs`, usd(m.cost.total)]) b.append(Object.assign(document.createElement('span'), { textContent: s }));
+    b.onclick = () => { state.option = k; state.at = Infinity; state.playing = false; rebuild(); };
+    return b;
+  }));
+  $('clip').className = problems.length ? 'bad' : '';
+  $('clip').textContent = problems.length
+    ? `${problems.length} collisions found. First: ${problems[0]}`
+    : `No clipping. All ${model.tubs.length} tubs were checked along their whole path from the door, against the shelves, walls, open door and every tub already in place.`;
+
+  const c = model.cost, s = model.structure;
+  for (const id of ['cost', 'cuts', 'facts']) $(id).replaceChildren();
+  for (const l of c.lines) row($('cost'), `${l.qty} × ${l.name} @ ${usd(l.each)}`, usd(l.total));
+  row($('cost'), 'Sales tax, 10.4%', usd(c.tax));
+  row($('cost'), 'Total', usd(c.total), 'total');
+  row($('cost'), 'Per tub stored', usd(c.total / model.tubs.length));
+  for (const x of c.cutList) row($('cuts'), `${x.qty} × ${x.label}, 2×4`, inch(x.len));
+  const [so, no] = model.runs;
+  $('deckCuts').textContent = `Each shelf level takes 4 plywood sheets. Cut each 8' sheet at ${inch(so.depth)} for the south shelf, grain running front to back; two of the offcuts trim to ${inch(no.depth)} for the north shelf.` +
+    (model.opt.levels.length > 2 ? ' Notch the lower shelf around the posts.' : '');
+  const F = $('facts');
+  row(F, 'Headroom over the top tubs', inch(S.ROOM.z - model.topOfTubs));
+  model.base.slice(1).forEach((b, i) => row(F, `Shelf ${i + 1} surface height`, inch(b)));
+  row(F, 'Base of the highest tub', inch(model.base.at(-1) + (model.opt.levels.at(-1) - 1) * S.SLOT.h));
+  row(F, 'Most tubs to move to reach one', Math.max(...model.tubs.map(t => S.blockers(model, t).length)));
+  row(F, 'Rail bending used / sag', `${(s.railBending * 100).toFixed(0)}% / ${s.railDeflection.toFixed(2)}"`);
+  row(F, 'Deck bending used / sag', `${(s.deckBending * 100).toFixed(0)}% / ${s.deckDeflection.toFixed(2)}"`);
+  row(F, 'Floor load under the stacks', `${s.floorPsf.toFixed(0)} of ${s.floorLimit} psf`);
+  row(F, 'All tubs, full', `${s.tubWeight.toLocaleString()} lb`);
+  showPicked();
+}
+function showPicked() {
+  const t = state.picked;
+  if (!t) return void ($('picked').textContent = 'Click a tub to see what has to move before it comes out.');
+  const n = S.blockers(model, t).length;
+  $('picked').textContent = n ? `Tub ${t.i + 1}: move ${n} other${n > 1 ? 's' : ''} first, shown in orange.` : `Tub ${t.i + 1} slides straight out.`;
+}
+
+// ---------- camera
+const VIEWS = {
+  corner: [[255, 285, 215], [86, 62, 20]], top: [[90, 65, 330], [90, 66, 0]],
+  south: [[90, 300, 80], [90, 20, 38]], north: [[45, -150, 100], [45, 120, 38]],
+  aisle: [[172, 81, 62], [0, 81, 38]],
+};
+let hidden = null;
+function view(name) {
+  const [p, t] = VIEWS[name];
+  // Pull back on narrow screens so the 15' length still fits.
+  const target = v3(...t), dir = v3(...p).sub(target);
+  camera.position.copy(target).add(dir.multiplyScalar(name === 'aisle' ? 1 : Math.max(1, 1.35 / camera.aspect)));
+  controls.target.copy(target);
+  hidden = name === 'south' ? 'N' : name === 'north' ? 'S' : null;  // drop the run in front of the camera
+}
+function resize() {
+  const w = $('stage').clientWidth, h = $('stage').clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe($('stage'));
+resize();
+
+// ---------- controls
+for (const [k, d] of Object.entries(S.DECKS)) $('deck').add(new Option(d.name, k));
+for (const id of ['tub', 'deck']) {
+  $(id).value = state[id];
+  $(id).onchange = e => { state[id] = e.target.value; rebuild(); };
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view(b.dataset.view); place(); });
+$('showClear').onchange = e => clearZone.visible = e.target.checked;
+$('showLabels').onchange = e => labels.visible = e.target.checked;
+$('showTubs').onchange = place;
+$('play').onclick = () => {
+  if (!state.playing && state.at >= model.tubs.length) state.at = 0;
+  state.playing = !state.playing;
+  unpick(); place();
+};
+const jump = n => { state.playing = false; state.at = Math.max(0, Math.min(model.tubs.length, n)); unpick(); place(); };
+$('next').onclick = () => jump(Math.floor(state.at) + 1);
+$('prev').onclick = () => jump(Math.ceil(state.at) - 1);
+$('scrub').oninput = e => jump(+e.target.value);
+function unpick() { state.picked = null; showPicked(); }
+
+let down;
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || state.playing) return;
+  const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+  const shown = tubMeshes.filter(g => g.visible).flatMap(g => g.children.filter(c => c.isMesh));
+  const t = ray.intersectObjects(shown, false)[0]?.object.userData.tub ?? null;
+  state.picked = t === state.picked ? null : t;
+  if (state.picked) state.at = model.tubs.length;  // blockers are counted for a full shed
+  showPicked(); place();
+});
+
+rebuild();
+view(pick(q.get('view'), VIEWS, 'corner'));
+if (q.has('at')) jump(+q.get('at') || 0);
+if (q.has('pick')) { state.picked = model.tubs[+q.get('pick') - 1] ?? null; showPicked(); place(); }
+
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (state.playing) {
+    state.at = Math.min(model.tubs.length, state.at + dt * 0.4 * $('speed').value);
+    if (state.at >= model.tubs.length) state.playing = false;
+    place();
+  }
+  controls.update();
+  for (const w of walls) {
+    const side = w.out[0] ? (w.out[0] > 0 ? camera.position.x - R.x : -camera.position.x)
+                          : (w.out[1] > 0 ? -camera.position.z - R.y : camera.position.z);
+    const behind = side > 0;
+    w.group.visible = $('showWalls').checked;
+    w.material.opacity = behind ? 0.08 : 1;
+    w.material.depthWrite = !behind;
+    if (w.out[1] > 0) clearWall.visible = !behind;  // seen from outside it would only veil the shelves
+  }
+  group.children.forEach((o, i) => {
+    const run = o.userData.tub?.run ?? model.wood[i]?.run;
+    if (!o.userData.tub) o.visible = run !== hidden;
+    else if (run === hidden) o.visible = false;
+  });
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

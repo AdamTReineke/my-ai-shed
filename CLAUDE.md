@@ -30,10 +30,17 @@ node tools/truss.js --span=12 --pitch=0.5 --snow=20
 node tools/footing.js                        # pier/footing sizing
 node tools/concrete.js                       # concrete volume calculations
 
+node tools/shelves.js                  # storage shelf options: tubs, clip check, cost
+node tools/shelves.js --deck=adv34     # 3/4" AdvanTech shelf deck
+
 node tools/siding-cuts.js             # HardiePlank cut list
 node tools/siding-cuts.js --json      # JSON output
 node tools/siding-cuts.js --scad      # also writes model/siding_data.scad
 ```
+
+## Shelf Viewer
+
+Open `shelf-viewer.html` directly in a browser (three.js comes from a CDN, so it needs a connection). Geometry, clip checking and cost live in `tools/shelf-layout.js`, shared with `tools/shelves.js`. Its room and door dimensions mirror `model/dimensions.scad`, and its prices come from `docs/lumber.md` and `docs/receipts.csv`; update them together.
 
 ## OpenSCAD Model
 

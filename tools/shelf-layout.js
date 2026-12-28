@@ -1,0 +1,288 @@
+/**
+ * Shelf + tub layout engine. Shared by tools/shelves.js (CLI) and shelf-viewer.html
+ * (loaded with a plain <script>, so the page works straight from disk).
+ *
+ * Interior coordinates, inches: x = east from west wall, y = north from south wall,
+ * z = up from floor. Every solid is an axis-aligned box {x0,x1,y0,y1,z0,z1}.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ShelfLayout = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+
+  const ROOM = { x: 180, y: 132, z: 85 };
+
+  // From model/dimensions.scad: frame starts 13.5" from the east exterior corner + 3/4" shim;
+  // interior face is 6" in from the exterior. In-swing, hinged on the west jamb.
+  const DOOR = { x0: 140.25, x1: 171.75, clear0: 141.4375, clear1: 170.5625, height: 75, slab: 1.75 };
+
+  // North wall panel that must stay removable. 36" deep = usual electrical working space.
+  const KEEP_CLEAR = { x0: 90, x1: 180, y0: 96, y1: 132, z0: 0, z1: 85 };
+
+  const TUBS = {
+    greenmade: { name: 'Greenmade (Costco)', l: 30.4, w: 20.4, h: 14.7 },
+    hdx: { name: 'HDX (Home Depot)', l: 28.6, w: 19.6, h: 15.2 },
+  };
+  const SLOT = { l: 30.4, w: 20.4, h: 15.2 };  // envelope: either brand fits any slot
+  const TUB_LB = 40;
+
+  // Tubs per level, bottom to top. Level 0 is the floor.
+  const OPTIONS = {
+    '3+2': { name: '3 floor + 2 shelf', levels: [3, 2] },
+    '2+2': { name: '2 floor + 2 shelf', levels: [2, 2] },
+    '2+1+1': { name: '2 floor + 1 + 1', levels: [2, 1, 1] },
+  };
+
+  const LIFT = 0.75;        // a tub is slid in raised by this much, then set down
+  const HEADROOM = 1.25;    // gap between a full stack and the rail above it
+  const WALL_GAP = 0.25;
+  const ROW_GAP = 0.5;      // between back and front tubs
+  const T = 1.5, D = 3.5;   // 2x4
+
+  // Prices: docs/lumber.md (Dunn, Feb 2026) and docs/receipts.csv. Tax rate from receipts.
+  const PRICES = {
+    studs: [
+      { len: 92.625, price: 4.58, name: 'Hem-Fir 2×4 × 92⅝"' },
+      { len: 96, price: 4.88, name: 'Hem-Fir 2×4 × 96"' },
+      { len: 104.625, price: 5.68, name: 'Hem-Fir 2×4 × 104⅝"' },
+      { len: 120, price: 6.18, name: 'Hem-Fir 2×4 × 120"' },
+    ],
+    tax: 0.104,
+  };
+  // EI and FbS are APA panel design capacities per foot of width, strong axis.
+  const DECKS = {
+    cdx12: { name: '1/2" CDX plywood', t: 0.5, price: 21.88, EI: 125000, FbS: 370, psf: 1.5 },
+    adv34: { name: '3/4" AdvanTech', t: 0.75, price: 42.88, EI: 300000, FbS: 770, psf: 2.4 },
+  };
+  const KERF = 0.125;
+
+  const RUNS = [
+    { id: 'S', name: 'South wall', wall: 'south', x0: 0.5, length: 179, bays: 4, cols: 2, deep: 2 },
+    { id: 'N', name: 'North wall, west half', wall: 'north', x0: 0.5, length: 88, bays: 2, cols: 2, deep: 1 },
+  ];
+  const runDepth = r => WALL_GAP + r.deep * SLOT.l + (r.deep - 1) * ROW_GAP + 0.35;
+
+  const box = (x0, x1, y0, y1, z0, z1) => ({ x0, x1, y0, y1, z0, z1 });
+  const EPS = 1e-6;
+  const overlaps = (a, b) =>
+    a.x0 < b.x1 - EPS && b.x0 < a.x1 - EPS &&
+    a.y0 < b.y1 - EPS && b.y0 < a.y1 - EPS &&
+    a.z0 < b.z1 - EPS && b.z0 < a.z1 - EPS;
+  // Exact for a box moving along one axis, which is all the paths here do.
+  const sweep = (a, b) => box(Math.min(a.x0, b.x0), Math.max(a.x1, b.x1), Math.min(a.y0, b.y0),
+    Math.max(a.y1, b.y1), Math.min(a.z0, b.z0), Math.max(a.z1, b.z1));
+
+  /** Cheapest purchase for a list of cut lengths: first-fit into each stock size, then shrink bins. */
+  function packStuds(cuts) {
+    let best = null;
+    for (const base of PRICES.studs) {
+      if (cuts.some(c => c.len > base.len)) continue;
+      const bins = [];
+      for (const c of [...cuts].sort((a, b) => b.len - a.len)) {
+        let bin = bins.find(b => b.used + KERF + c.len <= base.len);
+        if (!bin) bins.push(bin = { used: -KERF, cuts: [] });
+        bin.used += KERF + c.len;
+        bin.cuts.push(c);
+      }
+      for (const b of bins)
+        b.stock = PRICES.studs.filter(s => s.len >= b.used).sort((p, q) => p.price - q.price)[0];
+      const cost = bins.reduce((s, b) => s + b.stock.price, 0);
+      if (!best || cost < best.cost - EPS) best = { cost, bins };
+    }
+    return best;
+  }
+
+  function build({ option = '3+2', tub = 'greenmade', deck = 'cdx12' } = {}) {
+    const opt = OPTIONS[option], dk = DECKS[deck];
+    const wood = [], slots = [], cuts = [];
+
+    // Elevations: base[i] = surface that level i's tubs stand on.
+    const base = [0], railBottom = [];
+    for (let i = 1; i < opt.levels.length; i++) {
+      railBottom[i] = base[i - 1] + opt.levels[i - 1] * SLOT.h + HEADROOM;
+      base[i] = railBottom[i] + D + dk.t;
+    }
+    const last = opt.levels.length - 1;
+    const postH = base[last] - dk.t;
+    const topOfTubs = base[last] + opt.levels[last] * SLOT.h;
+
+    for (const run of RUNS) {
+      const depth = runDepth(run);
+      // d = distance out from the run's own wall
+      const put = (kind, x0, x1, d0, d1, z0, z1) => wood.push({
+        kind, run: run.id,
+        ...(run.wall === 'south' ? box(x0, x1, d0, d1, z0, z1) : box(x0, x1, ROOM.y - d1, ROOM.y - d0, z0, z1)),
+      });
+      const pitch = (run.length - T) / run.bays, clear = pitch - T;
+
+      const postD = [depth - D];                                   // front row
+      if (run.deep === 2) postD.push(WALL_GAP + SLOT.l + ROW_GAP / 2 - D / 2);  // middle row
+      for (let f = 0; f <= run.bays; f++)
+        for (const d of postD) {
+          const x = run.x0 + f * pitch;
+          put('post', x, x + T, d, d + D, 0, postH);
+          cuts.push({ label: 'Post', len: postH });
+        }
+
+      for (let i = 1; i <= last; i++) {
+        const z = railBottom[i];
+        // Rails are two bays long and butt over a post.
+        for (let b = 0; b < run.bays; b += 2) {
+          const x0 = b === 0 ? run.x0 : run.x0 + b * pitch + T / 2;
+          const x1 = b + 2 >= run.bays ? run.x0 + run.length : run.x0 + (b + 2) * pitch + T / 2;
+          put('ledger', x0, x1, 0, T, z, z + D);
+          cuts.push({ label: 'Ledger', len: x1 - x0 });
+          for (const d of postD) {
+            put('rail', x0, x1, d - T, d, z, z + D);               // on the wall side of the post
+            cuts.push({ label: 'Rail', len: x1 - x0 });
+          }
+        }
+        for (let x = run.x0; x < run.x0 + run.length - EPS; x += 48)
+          put('deck', x, Math.min(x + 48, run.x0 + run.length), 0, depth, z + D, z + D + dk.t);
+      }
+
+      const gap = (clear - run.cols * SLOT.w) / (run.cols + 1);
+      for (let b = 0; b < run.bays; b++) for (let c = 0; c < run.cols; c++) {
+        const cx = run.x0 + b * pitch + T + gap + c * (SLOT.w + gap) + SLOT.w / 2;
+        for (let r = 0; r < run.deep; r++) {
+          const d = WALL_GAP + SLOT.l / 2 + r * (SLOT.l + ROW_GAP);
+          const cy = run.wall === 'south' ? d : ROOM.y - d;
+          opt.levels.forEach((n, level) => {
+            for (let k = 0; k < n; k++)
+              slots.push({ run: run.id, bay: b, col: b * run.cols + c, row: r, level, k, cx, cy, base: base[level] });
+          });
+        }
+      }
+    }
+
+    // Slots are generated wall row first, bottom up, west to east: that is also the loading order.
+    const aisle = { y0: runDepth(RUNS[0]), y1: ROOM.y - runDepth(RUNS[1]) };
+    const stackTop = {};
+    const tubs = slots.map((s, i) => {
+      const brand = tub === 'mixed' ? ((s.col + s.row + s.k + s.level) % 2 ? 'hdx' : 'greenmade') : tub;
+      const t = TUBS[brand], key = [s.run, s.col, s.row, s.level].join();
+      const z = stackTop[key] ?? s.base;
+      stackTop[key] = z + t.h;
+      return { ...s, i, brand, at: { x: s.cx, y: s.cy, z },
+        box: box(s.cx - t.w / 2, s.cx + t.w / 2, s.cy - t.l / 2, s.cy + t.l / 2, z, z + t.h) };
+    });
+
+    const model = { option, opt, deck: dk, wood, tubs, aisle, base, railBottom, postH, topOfTubs, cuts,
+      runs: RUNS.map(r => ({ ...r, depth: runDepth(r) })) };
+    model.cost = costOf(model);
+    model.structure = structureOf(model);
+    return model;
+  }
+
+  const boxAt = (tub, p) => {
+    const t = TUBS[tub.brand];
+    return box(p.x - t.w / 2, p.x + t.w / 2, p.y - t.l / 2, p.y + t.l / 2, p.z, p.z + t.h);
+  };
+
+  /** Way in: through the door at waist height, along the aisle, slide in raised, set down. */
+  function path(model, tub) {
+    const ay = (model.aisle.y0 + model.aisle.y1) / 2, dx = (DOOR.clear0 + DOOR.clear1) / 2 + 1;
+    const { x, y, z } = tub.at, carry = 34, hi = z + LIFT;
+    return [
+      { x: dx, y: 160, z: carry }, { x: dx, y: ay, z: carry }, { x: dx, y: ay, z: hi },
+      { x, y: ay, z: hi }, { x, y, z: hi }, { x, y, z },
+    ];
+  }
+
+  /** Fixed things a tub could hit besides shelves and other tubs. */
+  const FIXED = [
+    { kind: 'south wall', ...box(-10, 190, -10, 0, 0, 100) },
+    { kind: 'west wall', ...box(-10, 0, -10, 142, 0, 100) },
+    { kind: 'east wall', ...box(180, 190, -10, 142, 0, 100) },
+    { kind: 'north wall', ...box(-10, DOOR.clear0, 132, 138.75, 0, 100) },
+    { kind: 'north wall', ...box(DOOR.clear1, 190, 132, 138.75, 0, 100) },
+    { kind: 'door head', ...box(DOOR.clear0, DOOR.clear1, 132, 138.75, DOOR.height, 100) },
+    { kind: 'ceiling', ...box(-10, 190, -10, 132, 85, 100) },
+    { kind: 'floor', ...box(-10, 190, -10, 200, -10, 0) },
+    { kind: 'open door', ...box(DOOR.clear0 - DOOR.slab, DOOR.clear0, 132 - 29.125, 132, 0, DOOR.height) },
+  ];
+
+  /** Every tub, every path segment, against everything already in place. Returns problems found. */
+  function check(model) {
+    const bad = [];
+    model.tubs.forEach((tub, n) => {
+      const p = path(model, tub);
+      const solids = [...FIXED, ...model.wood, ...model.tubs.slice(0, n).map(t => ({ kind: `tub ${t.i + 1}`, ...t.box }))];
+      for (let s = 1; s < p.length; s++) {
+        const swept = sweep(boxAt(tub, p[s - 1]), boxAt(tub, p[s]));
+        for (const o of solids) if (overlaps(swept, o)) bad.push(`tub ${tub.i + 1}, move ${s}: hits ${o.kind}`);
+      }
+    });
+    for (const w of model.wood) {
+      if (overlaps(w, KEEP_CLEAR)) bad.push(`${w.kind} is in the north wall clear zone`);
+      for (const f of FIXED) if (overlaps(w, f)) bad.push(`${w.kind} hits ${f.kind}`);
+    }
+    model.wood.forEach((a, i) => model.wood.slice(i + 1).forEach(b => {
+      const notch = [a.kind, b.kind].sort().join() === 'deck,post';  // lower decks are notched round posts
+      if (!notch && overlaps(a, b)) bad.push(`${a.kind} overlaps ${b.kind}`);
+    }));
+    return bad;
+  }
+
+  /** Tubs that must come out before this one can: anything above it or in its way, repeated. */
+  function blockers(model, tub) {
+    const found = new Set(), queue = [tub];
+    while (queue.length) {
+      const t = queue.pop(), p = path(model, t);
+      const way = [sweep(boxAt(t, p[5]), boxAt(t, p[4])), sweep(boxAt(t, p[4]), boxAt(t, p[3]))];
+      for (const o of model.tubs)
+        if (o !== tub && o !== t && !found.has(o) && way.some(w => overlaps(w, o.box))) { found.add(o); queue.push(o); }
+    }
+    return [...found];
+  }
+
+  function costOf(m) {
+    const packed = packStuds(m.cuts), lines = [];
+    const byStock = {};
+    for (const b of packed.bins) (byStock[b.stock.name] ??= { name: b.stock.name, qty: 0, each: b.stock.price }).qty++;
+    lines.push(...Object.values(byStock));
+
+    // One sheet per 48" of south shelf, 8' grain front to back; the ~34" offcut is a north shelf piece.
+    const shelves = m.opt.levels.length - 1;
+    const south = Math.ceil(RUNS[0].length / 48), north = Math.ceil(RUNS[1].length / 48);
+    const offcutFits = 96 - KERF - runDepth(RUNS[0]) >= runDepth(RUNS[1]);
+    const sheets = shelves * (south + (offcutFits ? Math.max(0, north - south) : north));
+    lines.push({ name: `${m.deck.name} 4×8`, qty: sheets, each: m.deck.price });
+
+    for (const l of lines) l.total = l.qty * l.each;
+    const subtotal = lines.reduce((s, l) => s + l.total, 0);
+
+    const cutList = {};
+    for (const c of m.cuts) {
+      const k = c.label + c.len.toFixed(3);
+      (cutList[k] ??= { label: c.label, len: c.len, qty: 0 }).qty++;
+    }
+    return { lines, subtotal, tax: subtotal * PRICES.tax, total: subtotal * (1 + PRICES.tax),
+      cutList: Object.values(cutList), bins: packed.bins };
+  }
+
+  /** Simple-span checks for the worst shelf. Untreated Hem-Fir #2, base values from constants.js. */
+  function structureOf(m) {
+    const stack = Math.max(...m.opt.levels.slice(1));
+    const psf = stack * TUB_LB / (SLOT.l * SLOT.w / 144) + m.deck.psf;
+    const S = T * D * D / 6, I = T * D ** 3 / 12, E = 1300000, Fb = 850 * 1.5;  // CF = 1.5 for 2x4
+    const span = Math.max(...RUNS.map(r => (r.length - T) / r.bays));
+    const w = psf * (SLOT.l + ROW_GAP) / 144;                         // lb per inch of rail
+    const L = SLOT.l + ROW_GAP;                                       // deck span, rail to rail
+    const wd = psf / 12;                                              // lb per inch, 12" strip
+    return {
+      psf, railSpan: span,
+      railBending: (w * span ** 2 / 8) / S / Fb,
+      railDeflection: 5 * w * span ** 4 / (384 * E * I),
+      deckSpan: L,
+      deckBending: (wd * L ** 2 / 8) / m.deck.FbS,
+      deckDeflection: 5 * wd * L ** 4 / (384 * m.deck.EI),
+      floorPsf: m.opt.levels.reduce((a, b) => a + b) * TUB_LB / (SLOT.l * SLOT.w / 144),
+      floorLimit: 60,
+      tubWeight: m.tubs.length * TUB_LB,
+    };
+  }
+
+  return { ROOM, DOOR, KEEP_CLEAR, TUBS, SLOT, TUB_LB, OPTIONS, DECKS, FIXED, LIFT,
+    build, path, boxAt, check, blockers, overlaps, packStuds };
+});
