@@ -3,18 +3,24 @@
  * (loaded with a plain <script>, so the page works straight from disk).
  *
  * Interior coordinates, inches: x = east from west wall, y = north from south wall,
- * z = up from floor. Every solid is an axis-aligned box {x0,x1,y0,y1,z0,z1}.
+ * z = up from the finished floor (top of the laminate). Every solid is an axis-aligned box {x0,x1,y0,y1,z0,z1}.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.ShelfLayout = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
 
+  // Laminate over the 3/4" AdvanTech. ASSUMED thickness including underlayment: measure and update.
+  const LAMINATE = 0.5;
+  const WALL_HEIGHT = 87.25;                    // top of subfloor to truss bearing, dimensions.scad
+  const TRUSS_Z = WALL_HEIGHT - LAMINATE;       // underside of the bottom chords
+
+  // z: measured usable height. The trusses are higher; the difference leaves room for the light bars.
   const ROOM = { x: 180, y: 132, z: 85 };
 
   // From model/dimensions.scad: frame starts 13.5" from the east exterior corner + 3/4" shim;
   // interior face is 6" in from the exterior. In-swing, hinged on the west jamb.
-  const DOOR = { x0: 140.25, x1: 171.75, clear0: 141.4375, clear1: 170.5625, height: 75, slab: 1.75 };
+  const DOOR = { x0: 140.25, x1: 171.75, clear0: 141.4375, clear1: 170.5625, height: 75.3 - LAMINATE, slab: 1.75 };
 
   // Floor joists, 2x8 running north-south. From model/dimensions.scad: 16" o.c. starting at the
   // west exterior face, plus one at the east end. Centers here are from the interior west wall.
@@ -22,6 +28,36 @@
   const JOIST_T = 1.5;
   /** Distance from x to the nearest joist center. */
   const joistOffset = x => Math.min(...JOISTS.map(j => Math.abs(j - x)));
+
+  // Trusses as extruded [y, z] outlines, from model/truss_data.scad and end_truss_data.scad.
+  // Outlines are in truss coordinates: y from the south exterior face, z from the chord underside.
+  const mirror = p => p.map(([y, z]) => [144 - y, z]).reverse();
+  const both = p => [p, mirror(p)];
+  const TRUSS = {
+    xs: [1, 2, 3, 4, 5, 6, 7].map(i => 24 * i - 6),
+    lumber: [
+      [[0.125, 0], [143.875, 0], [143.875, 3.5], [0.125, 3.5]],
+      ...both([[0, 3.5], [71.9375, 39.4688], [71.9375, 43.3819], [0, 7.4131]]),
+      ...both([[44.5, 3.625], [48, 3.625], [48, 27.375], [44.5, 25.625]]),
+      [[48.125, 24], [95.875, 24], [95.875, 27.5], [48.125, 27.5]],
+    ],
+    gussets: [
+      [[66, 24], [78, 24], [78, 40.4131], [72, 43.4131], [66, 40.4131]],
+      ...both([[43.7903, 20.364], [52.7346, 24.8361], [49.1569, 31.9916], [40.2126, 27.5194]]),
+      ...both([[40, 0], [48, 0], [48, 10], [40, 10]]),
+      ...both([[0, 0], [8, 0], [8, 10], [5.1738, 10], [0, 7.4131]]),
+    ],
+    // Gable ends: 2x6, bearing 1.5" lower because the chord doubles as the wall's top plate.
+    endXs: [2.75 - 6, 192 - 2.75 - 6], endDrop: 1.5,
+    end: [
+      [[0.125, 0], [143.875, 0], [143.875, 1.5], [0.125, 1.5]],
+      ...both([[0, 7.2361], [71.9375, 43.2048], [71.9375, 44.8819], [0, 8.9131]]),
+      ...[8, 24, 40, 56, 72, 88, 104, 120, 136].map(c => {
+        const top = y => 43.111 - Math.abs(y - 72) / 2, a = c - 0.75, b = c + 0.75;
+        return [[a, 1.625], [b, 1.625], [b, top(b)], [a, top(a)]];
+      }),
+    ],
+  };
 
   // North wall panel that must stay removable. 36" deep = usual electrical working space.
   const KEEP_CLEAR = { x0: 90, x1: 180, y0: 96, y1: 132, z0: 0, z1: 85 };
@@ -290,6 +326,6 @@
     };
   }
 
-  return { ROOM, DOOR, JOISTS, JOIST_T, joistOffset, KEEP_CLEAR, TUBS, SLOT, TUB_LB, OPTIONS, DECKS, FIXED, LIFT,
+  return { ROOM, LAMINATE, TRUSS, TRUSS_Z, DOOR, JOISTS, JOIST_T, joistOffset, KEEP_CLEAR, TUBS, SLOT, TUB_LB, OPTIONS, DECKS, FIXED, LIFT,
     build, path, boxAt, check, blockers, overlaps, packStuds };
 });

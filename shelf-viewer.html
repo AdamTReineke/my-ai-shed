@@ -63,6 +63,7 @@
     <label><input type="checkbox" id="showWalls" checked> Walls</label>
     <label><input type="checkbox" id="showClear" checked> Clear zone</label>
     <label><input type="checkbox" id="showJoists" checked> Joists</label>
+    <label><input type="checkbox" id="showTrusses" checked> Trusses</label>
     <label><input type="checkbox" id="showTubs" checked> Tubs</label>
     <label><input type="checkbox" id="showLabels" checked> Labels</label>
   </div>
@@ -152,6 +153,7 @@ function label(text, x, y, z, size = 7) {
   return s;
 }
 
+const TOP = S.TRUSS_Z;  // walls run up to the trusses
 const R = S.ROOM, DR = S.DOOR, K = S.KEEP_CLEAR;
 const floor = boxMesh({ x0: 0, x1: R.x, y0: 0, y1: R.y, z0: -1, z1: 0 }, mat('#cdbb98'));
 floor.receiveShadow = true;
@@ -170,10 +172,10 @@ scene.add(joists);
 // Walls fade out when the camera is behind them.
 const wallMat = () => mat('#f1efe7', { transparent: true, side: THREE.DoubleSide });
 const walls = [
-  { out: [0, -1], parts: [[-6, 186, -6, 0, 0, R.z]] },
-  { out: [-1, 0], parts: [[-6, 0, 0, R.y, 0, R.z]] },
-  { out: [1, 0], parts: [[R.x, 186, 0, R.y, 0, R.z]] },
-  { out: [0, 1], parts: [[-6, DR.x0, R.y, 138, 0, R.z], [DR.x1, 186, R.y, 138, 0, R.z], [DR.x0, DR.x1, R.y, 138, 76.5, R.z]] },
+  { out: [0, -1], parts: [[-6, 186, -6, 0, 0, TOP]] },
+  { out: [-1, 0], parts: [[-6, 0, 0, R.y, 0, TOP - 1.5]] },
+  { out: [1, 0], parts: [[R.x, 186, 0, R.y, 0, TOP - 1.5]] },
+  { out: [0, 1], parts: [[-6, DR.x0, R.y, 138, 0, TOP], [DR.x1, 186, R.y, 138, 0, TOP], [DR.x0, DR.x1, R.y, 138, 76.5 - S.LAMINATE, TOP]] },
 ].map(w => {
   const material = wallMat(), group = new THREE.Group();
   for (const [x0, x1, y0, y1, z0, z1] of w.parts) {
@@ -191,6 +193,25 @@ clearZone.add(boxMesh({ ...K, z1: 0.3 }, mat('#e2b400', { transparent: true, opa
 const clearWall = boxMesh({ x0: K.x0, x1: DR.x0, y0: R.y - 0.4, y1: R.y - 0.1, z0: 0, z1: R.z }, mat('#e2b400', { transparent: true, opacity: 0.35 }));
 clearZone.add(clearWall);
 scene.add(clearZone);
+
+// ---------- trusses: [y, z] outlines extruded along x
+const trusses = new THREE.Group();
+const trussMats = { wood: mat('#cfa66a', { transparent: true }), ply: mat('#8d6b3d', { transparent: true }) };
+function prism(outline, x0, x1, z, material) {
+  const shape = new THREE.Shape(outline.map(([y, h]) => new THREE.Vector2(y - 6, h)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false }).rotateY(Math.PI / 2);
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x0, z, 0);
+  m.receiveShadow = true;
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+  trusses.add(m);
+}
+for (const x of S.TRUSS.xs) {
+  for (const o of S.TRUSS.lumber) prism(o, x - 0.75, x + 0.75, TOP, trussMats.wood);
+  for (const o of S.TRUSS.gussets) for (const s of [-1.25, 0.75]) prism(o, x + s, x + s + 0.5, TOP, trussMats.ply);
+}
+for (const x of S.TRUSS.endXs) for (const o of S.TRUSS.end) prism(o, x - 2.75, x + 2.75, TOP - S.TRUSS.endDrop, trussMats.wood);
+scene.add(trusses);
 
 // ---------- tubs: tapered body plus lid, exactly filling the listed dimensions
 const COLORS = { greenmade: ['#2f6b46', '#24523a'], hdx: ['#34373a', '#e0b21c'] };
@@ -340,7 +361,9 @@ function panel() {
   $('deckCuts').textContent = `Each shelf level takes 4 plywood sheets. Cut each 8' sheet at ${inch(so.depth)} for the south shelf, grain running front to back; two of the offcuts trim to ${inch(no.depth)} for the north shelf.` +
     (model.opt.levels.length > 2 ? ' Notch the lower shelf around the posts.' : '');
   const F = $('facts');
-  row(F, 'Headroom over the top tubs', inch(S.ROOM.z - model.topOfTubs));
+  row(F, `Headroom over the top tubs, to ${S.ROOM.z}" limit`, inch(S.ROOM.z - model.topOfTubs));
+  row(F, 'Gap from top tubs to trusses', inch(S.TRUSS_Z - model.topOfTubs));
+  row(F, 'Finished floor to trusses', inch(S.TRUSS_Z));
   model.base.slice(1).forEach((b, i) => row(F, `Shelf ${i + 1} surface height`, inch(b)));
   row(F, 'Base of the highest tub', inch(model.base.at(-1) + (model.opt.levels.at(-1) - 1) * S.SLOT.h));
   row(F, 'Most tubs to move to reach one', Math.max(...model.tubs.map(t => S.blockers(model, t).length)));
@@ -359,10 +382,10 @@ function showPicked() {
 
 // ---------- camera
 const VIEWS = {
-  corner: [[255, 285, 215], [86, 62, 20]], top: [[90, 65, 330], [90, 66, 0]],
+  corner: [[275, 305, 205], [86, 62, 40]], top: [[90, 65, 330], [90, 66, 0]],
   south: [[90, 300, 80], [90, 20, 38]], north: [[45, -150, 100], [45, 120, 38]],
   legs: [[90, 65, 300], [90, 66, 0]],
-  aisle: [[172, 81, 62], [0, 81, 38]],
+  aisle: [[172, 81, 62], [0, 81, 58]],
 };
 let hidden = null, legsOnly = false;
 function view(name) {
@@ -442,6 +465,10 @@ renderer.setAnimationLoop(now => {
     w.material.depthWrite = !behind;
     if (w.out[1] > 0) clearWall.visible = !behind;  // seen from outside it would only veil the shelves
   }
+  trusses.visible = $('showTrusses').checked && !legsOnly;
+  // Straight down, solid chords would cover the tubs.
+  const overhead = camera.position.y > TOP && controls.getPolarAngle() < 0.5;
+  for (const m of Object.values(trussMats)) { m.opacity = overhead ? 0.3 : 1; m.depthWrite = !overhead; }
   labels.visible = $('showLabels').checked && !legsOnly;
   legLabels.visible = $('showLabels').checked && legsOnly;
   sun.castShadow = !legsOnly;

@@ -7,6 +7,8 @@ Interactive model: open [`shelf-viewer.html`](../shelf-viewer.html) in a browser
 ## Requirements
 
 - Usable interior 15' × 11' × 85" tall
+  - 85" leaves room for the shop light bars. The trusses are higher: about 86¾" above the finished floor (87¼" wall height less the laminate)
+- Finished floor is laminate over the 3/4" AdvanTech. The model assumes 1/2" for laminate plus underlayment; set `LAMINATE` in `tools/shelf-layout.js` to the real thickness
 - North wall: 90" from the east end stays open so the wall panel by the door can come off for electrical inspection
 - Tubs, 40 lb each, used interchangeably:
 
@@ -48,12 +50,13 @@ Legs carry about 105–190 lb each at interior posts (up to 290 lb on conservati
 
 ### Legs and floor joists
 
-The "Legs on joists" view in the viewer shows each leg over the 16" o.c. joists with its center-to-center offset. Only the center pair on the south side sits on a joist (3/4" off); the rest are 1¾" to 6½" off. Positions come from the model, so check the subfloor nail lines.
+The "Legs on joists" view in the viewer shows each leg over the 16" o.c. joists with its center-to-center offset. Only the center pair on the south side sits on a joist (3/4" off); the rest are 1¾" to 6½" off. Positions come from the model, and the laminate now hides the subfloor nail lines, so confirm joists from below or with a stud finder.
 
 The center joist is the tightest: about 68% of bending capacity from the tubs, and about 99% with a 200 lb person standing right over it, ignoring any load the subfloor spreads to neighboring joists. Keep the lightest shelf tubs near the center legs.
 
 ## Before building
 
+- Legs stand on the laminate. If it is a floating floor, don't screw them through it: that pins the floor and it can buckle. Hold the legs with the rails and ledger instead.
 - Measure real tubs, including handles and lid clips, and confirm how the two brands stack on each other. The model uses listed sizes.
 - Rail-to-post and ledger screws are not sized or priced yet.
 - Seismic category D: nothing in this design stops tubs sliding off the shelf. Plan a strap or front lip.
