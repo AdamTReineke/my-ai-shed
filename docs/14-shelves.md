@@ -36,6 +36,16 @@ Lumber and 1/2" CDX plywood, including 10.4% tax, excluding screws and joist han
 | 3 floor + 2 shelf | 100 | $171.30 | $1.71 | 3.8" | 5 |
 | 2 floor + 2 shelf | 80 | $163.26 | $2.04 | 19.0" | 3 |
 | 2 floor + 1 + 1 | 80 | $318.61 | $3.98 | 13.7" | 3 |
+| 2 floor + 2 + 1, flat top rails | 100 | $336.81 | $3.37 | 1.0" | 3 |
+
+### 2 floor + 2 + 1: works only with light shelf tubs
+
+Same 100 tubs as 3 floor + 2, with less digging but three tubs per stack on the legs instead of two.
+
+- **Weight:** keep shelf tubs to about 25 lb. At 40 lb the south middle legs carry 263–407 lb, and the center joist reaches 83–104% of bending capacity from tubs alone, or 114–135% with a 200 lb person over it (ignoring load the subfloor spreads to other joists)
+- **Height:** the tubs only fit with the top shelf's 2×4 rails laid flat on the legs and 1" gaps instead of 1¼". That leaves 1/4" under the 85" limit while a top tub is lifted in. Use the 1/2" deck: with 3/4" AdvanTech, HDX tubs go over the limit
+- **Top shelf joints:** flat rails are too thin for joist hangers, so at the walls they rest on 31⅜" blocks standing on the lower shelf and screwed to the wall. The top ledgers are 2×4s ripped to 1½" square, so they don't hang into the tubs below
+- **Strength:** flat rails are at 31% of bending capacity with 0.09" sag
 
 ## Construction
 
@@ -46,7 +56,7 @@ Lumber and 1/2" CDX plywood, including 10.4% tax, excluding screws and joist han
 - Rails butt into the face of the side ledgers in 2×4 joist hangers (Simpson LUS24 or similar), 5 per shelf level. No toe-screws or end-grain screws, and don't drop the ledger to rest the rails on it: that blocks the top floor tubs
 - 1/2" CDX deck, 8' grain front to back. One sheet makes a 48" length of south shelf, and its offcut makes the north shelf
 
-Worst case is 20 psf on the shelf: rails at 27% of bending capacity, deck at 54% with 0.16" sag. Stacks put 46 psf on the floor, against the 60 psf design load in [3 — Floor Joists](3-joists.md).
+These apply to the first three options. Worst case is 20 psf on the shelf: rails at 27% of bending capacity, deck at 54% with 0.16" sag. Stacks put 46 psf on the floor, against the 60 psf design load in [3 — Floor Joists](3-joists.md).
 
 Legs carry about 105–190 lb each at interior posts (up to 290 lb on conservative assumptions), against roughly 1,400 lb of buckling capacity.
 

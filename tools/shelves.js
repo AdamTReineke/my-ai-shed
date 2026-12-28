@@ -40,6 +40,9 @@ for (const option of Object.keys(S.OPTIONS)) {
   const worst = Math.max(...m.tubs.map(t => S.blockers(m, t).length));
   console.log(`Worst tub to reach: move ${worst} others first`);
   console.log(`Shelf load ${s.psf.toFixed(0)} psf | rail ${(s.railBending * 100).toFixed(0)}% bending, ${s.railDeflection.toFixed(2)}" sag | deck ${(s.deckBending * 100).toFixed(0)}% bending, ${s.deckDeflection.toFixed(2)}" sag`);
+  const pct = r => r.map(v => (v * 100).toFixed(0)).join('-') + '%';
+  console.log(`South middle leg ${s.legs.middle.map(Math.round).join('-')} lb | center joist ${pct(s.joist)} tubs only, ${pct(s.joistWithPerson)} with a 200 lb person over it`);
+  if (m.opt.note) console.log(`NOTE: ${m.opt.note}`);
   console.log(`Floor under stacks ${s.floorPsf.toFixed(0)} psf of ${s.floorLimit} psf design`);
   for (const l of m.cost.lines) console.log(`  ${String(l.qty).padStart(3)} × ${l.name.padEnd(26)} @ ${usd(l.each).padStart(6)}  ${usd(l.total).padStart(8)}`);
   console.log(`  Total with 10.4% tax: ${usd(m.cost.total)} (${usd(m.cost.total / m.tubs.length)} per tub), hangers and screws not included`);

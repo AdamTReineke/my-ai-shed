@@ -20,6 +20,7 @@
   #options { display: grid; gap: 6px; }
   #options button { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; text-align: left; }
   #options button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #note { background: #fff1cf; color: #6b4700; border-radius: 6px; padding: 9px 12px; margin-top: 10px; }
   .field { display: grid; grid-template-columns: 90px 1fr; align-items: center; margin-top: 8px; }
   .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
   #clip { border-radius: 6px; padding: 9px 12px; margin-top: 14px; background: #e0eee5; color: #14502f; }
@@ -67,6 +68,7 @@
     <label><input type="checkbox" id="showTubs" checked> Tubs</label>
     <label><input type="checkbox" id="showLabels" checked> Labels</label>
   </div>
+  <div id="note" hidden></div>
   <div id="clip"></div>
 
   <h2>Selected tub</h2>
@@ -230,7 +232,7 @@ const lidEdge = new THREE.LineBasicMaterial({ color: '#0f1a14', transparent: tru
 
 let model, tubMeshes = [], group = new THREE.Group(), labels = new THREE.Group(), legLabels = new THREE.Group(), problems = [];
 scene.add(group, labels, legLabels);
-const woodMat = { post: mat('#c99a5b'), rail: mat('#d9ad6c'), ledger: mat('#b98545'), deck: mat('#e3c48f') };
+const woodMat = { post: mat('#c99a5b'), rail: mat('#d9ad6c'), ledger: mat('#b98545'), block: mat('#c99a5b'), deck: mat('#e3c48f') };
 
 function dispose(g) {
   g.traverse(o => {
@@ -345,6 +347,8 @@ function panel() {
     b.onclick = () => { state.option = k; state.at = Infinity; state.playing = false; rebuild(); };
     return b;
   }));
+  $('note').hidden = !model.opt.note;
+  $('note').textContent = model.opt.note ?? '';
   $('clip').className = problems.length ? 'bad' : '';
   $('clip').textContent = problems.length
     ? `${problems.length} collisions found. First: ${problems[0]}`
@@ -371,6 +375,10 @@ function panel() {
   row(F, 'Rail bending used / sag', `${(s.railBending * 100).toFixed(0)}% / ${s.railDeflection.toFixed(2)}"`);
   row(F, 'Deck bending used / sag', `${(s.deckBending * 100).toFixed(0)}% / ${s.deckDeflection.toFixed(2)}"`);
   row(F, 'Floor load under the stacks', `${s.floorPsf.toFixed(0)} of ${s.floorLimit} psf`);
+  const range = (r, f = v => v) => r.map(v => Math.round(f(v))).join('–'), pct = r => range(r, v => v * 100) + '%';
+  row(F, 'South middle leg', `${range(s.legs.middle)} lb`);
+  row(F, 'Center joist, tubs only', pct(s.joist));
+  row(F, 'Center joist, 200 lb person over it', pct(s.joistWithPerson));
   row(F, 'All tubs, full', `${s.tubWeight.toLocaleString()} lb`);
   showPicked();
 }
