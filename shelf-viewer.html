@@ -232,7 +232,7 @@ const lidEdge = new THREE.LineBasicMaterial({ color: '#0f1a14', transparent: tru
 
 let model, tubMeshes = [], group = new THREE.Group(), labels = new THREE.Group(), legLabels = new THREE.Group(), problems = [];
 scene.add(group, labels, legLabels);
-const woodMat = { post: mat('#c99a5b'), rail: mat('#d9ad6c'), ledger: mat('#b98545'), block: mat('#c99a5b'), deck: mat('#e3c48f') };
+const woodMat = { post: mat('#c99a5b'), rail: mat('#d9ad6c'), ledger: mat('#b98545'), deck: mat('#e3c48f') };
 
 function dispose(g) {
   g.traverse(o => {

@@ -199,16 +199,9 @@
         }
         for (const x of [...(west ? [0] : []), ...(east ? [ROOM.x - T] : [])]) {
           if (flat) {
-            // Too thin for hangers: rail ends rest on blocks standing on the shelf below, over its
-            // side ledger. The ripped ledger fills in between the rails.
-            let from = T;
-            for (const d of [...postD].sort((a, b) => a - b)) {
-              put('block', x, x + T, d, d + D, base[i - 1], z);
-              cuts.push({ label: 'Block under top rail', len: z - base[i - 1] });
-              put('ledger', x, x + T, from, d, z, z + T);
-              cuts.push({ label: 'Top side ledger, ripped to 1½" square', len: d - from });
-              from = d + D;
-            }
+            // Too thin for hangers: rail ends rest on top of a side ledger mounted just below them.
+            put('ledger', x, x + T, 0, depth, z - D, z);
+            cuts.push({ label: 'Top side ledger', len: depth });
             continue;
           }
           put('ledger', x, x + T, T, depth, z, z + D);
@@ -220,7 +213,7 @@
 
       for (let b = 0; b < run.bays; b++) for (let c = 0; c < run.cols; c++) {
         // Bay runs from leg to leg, or to the wall where there are no end legs.
-        const atWall = opt.flatTop ? T : 0;  // blocks stand against the end walls
+        const atWall = opt.flatTop ? T : 0;  // room beside the end tubs for the top side ledger
         const b0 = b === 0 && west ? atWall : run.x0 + b * pitch + T;
         const b1 = b === run.bays - 1 && east ? ROOM.x - atWall : run.x0 + (b + 1) * pitch;
         const gap = (b1 - b0 - run.cols * SLOT.w) / (run.cols + 1);
